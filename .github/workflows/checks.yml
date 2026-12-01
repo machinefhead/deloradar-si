@@ -18,8 +18,7 @@ jobs:
           node --input-type=module <<'JS'
           const agent = 'DeloRadar/0.1 (personal job listing index)';
           const candidates = [
-            ['GEN-I','https://gen-i.si/scripts/jobs.js?v=CcbIkOoN8gnY7MqaQ5m4W3CuU_L3gbFt8jvg3KB8nmk', /\bgen\s+i\b/i],
-            ['Zavarovalnica Sava','https://zav-sava.fledgehr.com/Recruitment/jobs/4476', /\bzavarovalnica sava\b/i],
+            ['GEN-I','https://gen-i.si/umbraco/Api/JobApi/GetJobsSearch', /\bgen\s+i\b/i],
           ];
           const normalize = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
           const plain = s => String(s || '').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
@@ -63,51 +62,9 @@ jobs:
               if(![200,404,410].includes(robots.status)){console.log('robots HTTP',robots.status,'– brez obiska seznama');continue;}
               const policy=robotsAllows(robots.body||'',url);
               if(policy.blocked||policy.delay>30){console.log('robots omejitev – brez obiska seznama',JSON.stringify(policy));continue;}
-              await new Promise(r=>setTimeout(r,policy.delay*1000));
-              const page=await get(url);
-              console.log('Seznam HTTP',page.status);
-              if(page.status!==200)continue;
-              const html=page.body, found=new Map();
-              if(name==='GEN-I'){
-                const hints=[];
-                for(const m of html.matchAll(/(?:url\s*:|fetch\s*\(|\$\.(?:get|post)\s*\(|(?:const|let|var)\s+[\w]*(?:[Uu]rl|[Ee]ndpoint)\s*=)\s*['"]([^'"\r\n]{1,250})['"]/g)){
-                  if(!/token|secret|password|auth|key=|login|apply|prijav/i.test(m[1]))hints.push(m[1]);
-                }
-                console.log('GEN-I javne poti v jobs.js:',JSON.stringify([...new Set(hints)].slice(0,20)));
-                console.log('GEN-I struktura JS:',JSON.stringify(html.split(/\r?\n/).filter(l=>/ajax|fetch\(|\.get\(|\.post\(|url:|method:|type:\s*['"](?:GET|POST)/i.test(l)&&!/secret|token|password|authorization|apikey|cookie/i.test(l)).map(l=>l.trim().slice(0,250)).slice(0,20)));
-                continue;
-              }
-              console.log('Sava naslov:',plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]).slice(0,250));
-              console.log('Sava h1-h4:',JSON.stringify([...html.matchAll(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/gi)].map(m=>plain(m[1]).slice(0,180)).slice(0,15)));
-              console.log('Sava JobPosting:',/JobPosting/.test(html),'besedilo dolžina:',plain(html).length);
-              for(const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-                let u;try{u=new URL(m[1].replace(/&amp;/g,'&'),url);}catch{continue;}
-                if(u.protocol!=='https:'||!(u.origin===new URL(url).origin||u.origin==='https://zav-sava.fledgehr.com'))continue;
-                if(!/(?:\/w\/|tenderId=|\/jobs?\/|\/prosta-delovna-mesta\/[^/]+|\/razpis\/|\/zaposlitev\/[^/]+\/[^/]+)/i.test(u.href))continue;
-                if(/prijav|login|register|baza|privacy|javascript/i.test(u.pathname))continue;
-                const title=plain(m[2]).slice(0,180);
-                if(!title||title.length<3)continue;
-                found.set(u.href,{title,url:u.href,exactTitleMatch:existing.some(j=>normalize(j.title)===normalize(title))});
-              }
-              console.log('Kandidatne povezave (nepotrjeni oglasi):',JSON.stringify([...found.values()].slice(0,25)));
-              const snippets=[];
-              if(name==='Zavarovalnica Sava'){
-                for(const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-                  const href=m[1]; const title=plain(m[2]);
-                  if(/\/w\/|fledgehr|delovn[eo].*mest|razpis/i.test(href) && !/prijav|privacy|javascript/i.test(href)){
-                    snippets.push({href:href.slice(0,250),title:title.slice(0,180)});
-                  }
-                }
-              }else{
-                for(const m of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) if(!/analytics|gtm|cookie|google/i.test(m[1]))snippets.push({script:m[1].slice(0,250)});
-                for(const m of html.matchAll(/(?:data-[\w-]*(?:job|career|vacanc|url|endpoint)[\w-]*|(?:jobs|vacancies|career)(?:Url|Endpoint|Api))\s*[:=]\s*["']([^"']+)["']/gi)) if(!/token|key|secret|auth/i.test(m[0]))snippets.push({publicReference:m[0].slice(0,250)});
-              }
-              console.log('Struktura javne strani:',JSON.stringify(snippets.slice(0,35)));
-              const dates=[...new Set(plain(html).match(/\b\d{1,2}\.\s*\d{1,2}\.\s*20\d{2}\b/g)||[])].slice(0,25);
-              const ids=[...new Set([...html.matchAll(/tenderId\s*(?:=|:)\s*["']?(\d+)/gi)].map(m=>m[1]))].slice(0,25);
-              console.log('Datumi v dokumentu:',JSON.stringify(dates),'HRNET ID kandidati:',JSON.stringify(ids));
-              console.log('Izrecno prazen seznam:',/trenutno nimamo razpisanih prostih delovnih mest|ni prostih delovnih mest|no open positions/i.test(plain(html)));
+              console.log('GEN-I dovoljenost iskalne poti:',JSON.stringify(policy));
+              console.log('Brez klica API: shema javnega iskanja še ni potrjena.');
             }catch(e){console.log('Prekinjeno:',String(e.message).slice(0,200));}
           }
-          console.log('Samo diagnostika, brez sprememb posnetka, brez objave in brez zajema povezanih portalov.');
+          console.log('Samo diagnostika pravil dostopa; brez zajema in objave.');
           JS
