@@ -23,6 +23,7 @@ import { getMjob, MJOB_SOURCE, MJOB_URL } from './mjob.js';
 import { getKrka, KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { getTelekom, TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { getA1, A1_SOURCE, A1_URL } from './a1.js';
+import { getPetrol, PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { markLikelyDuplicates } from './duplicates.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
@@ -70,6 +71,7 @@ const SOURCES = [
   { id: 'krka', name: KRKA_SOURCE, url: KRKA_URL },
   { id: 'telekom', name: TELEKOM_SOURCE, url: TELEKOM_URL },
   { id: 'a1', name: A1_SOURCE, url: A1_URL },
+  { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL },
   { id: 'linkedin', name: LINKEDIN_SOURCE, url: 'https://www.linkedin.com/jobs/' },
   ...EMPLOYER_MIRRORS.map(item => ({ id: 'mirror_' + item.id, name: item.name, url: item.url })),
   { id: 'recruitee_merkur', name: 'Merkur zavarovalnica', url: 'https://merkurzavarovalnica.recruitee.com/' },
@@ -87,7 +89,6 @@ const PLANNED = [
   ...(!EURES_HTTP_ENABLED ? [{ name: 'EURES (Slovenija)', href: 'https://europa.eu/eures/portal/jv-se/search?locationCodes=si&lang=sl', priority: 1, status: 'Pripravljen HTTP uvoz', note: 'V produkciji je vključen z EURES_HTTP_ENABLED=1; tu manjka nastavitev.' }] : []),
   { name: 'HOFER Slovenija', href: 'https://kariera.hofer.si/iskanje-zaposlitve', priority: 1, status: 'JSON najden', note: 'Javni REST za iskanje zaposlitve je dosegljiv, a je ob preverjanju vrnil prazen seznam. Preveriti parametre in objave.' },
   { name: 'SPAR Slovenija', href: 'https://www.spar.si/zaposlitev', priority: 1, status: 'GitHub Actions HTTP 403', note: 'Posodobljeno 27. 11. 2026: uradna stran z razpisi je javno vidna, samodejni HTTP zajem v GitHub Actions pa je zavrnjen (403). Pripravljenega uvoza zato še ne moremo vključiti med povezane vire. Čakamo na običajen dovoljen izvoz ali dostop.' },
-  { name: 'Petrol', href: 'https://www.petrol.eu/sl/kariera/prosta-delovna-mesta', priority: 2, status: 'Preusmeritve izvirnih povezav', note: 'Deset izvirnih oglasov ima javne podatke JobPosting, vendar izvorni Petrolovi URL-ji trenutno preusmerijo na nedosegljivo HTTP različico. Ne objavljamo pokvarjenih povezav.' },
   { name: 'Zaposlitev.net', href: 'https://www.zaposlitev.net/', priority: 2, status: 'Ponovni poskus', note: 'Ob zadnjem neposrednem preverjanju je portal vrnil HTTP 503.' },
   { name: 'Iskra', href: 'https://www.iskra.eu/sl/Prosta-delovna-mesta/', priority: 2, status: 'HTTP ni dosegljiv', note: 'Javna podstran ima neposredne oglase, pri avtomatskem HTTP preverjanju pa je povezava časovno potekla.' },
 ];
@@ -776,6 +777,7 @@ async function collect() {
   getKrka().then(result => { krkaResult = result; return result.jobs; }),
   getTelekom().then(result => { telekomResult = result; return result.jobs; }),
   getA1().then(result => { a1Result = result; return result.jobs; }),
+  getPetrol().then(result => result.jobs),
   previousSnapshot().then(async snapshot => {
     linkedinResult = await getLinkedinViaDelovnaMesta({
       previous: snapshot.jobs || [],

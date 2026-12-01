@@ -42,5 +42,10 @@ jobs:
         env:
           INCREMENTAL_SOURCE: a1
         run: npm run build:incremental
+      - name: Preveri uradne Petrolove oglase (samo ta vir)
+        if: contains(github.event.pull_request.title, '[import:petrol]')
+        env:
+          INCREMENTAL_SOURCE: petrol
+        run: npm run build:incremental
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs

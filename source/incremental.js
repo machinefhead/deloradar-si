@@ -4,6 +4,7 @@ import { MJOB_SOURCE, MJOB_URL } from './mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { A1_SOURCE, A1_URL } from './a1.js';
+import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -77,4 +78,10 @@ export function mergeA1Snapshot(baseline, result, now = new Date().toISOString()
     plannedNames: [], validate: job => /^a1:\d{2,8}$/.test(job.id) &&
       /^https:\/\/jobs\.a1\.com\/sl\/jobs\/job\/\d{2,8}-[^/]+\/?$/i.test(job.url) &&
       new URL(job.url).pathname.match(/^\/sl\/jobs\/job\/(\d{2,8})-/)?.[1] === job.id.slice(3) }, now);
+}
+
+export function mergePetrolSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL,
+    plannedNames: ['Petrol'], validate: job => /^petrol:a0N[A-Za-z0-9]{8,18}$/.test(job.id) &&
+      job.url === `https://www.petrol.eu/sl/prosto-delovno-mesto/${job.id.slice(7)}.html` }, now);
 }

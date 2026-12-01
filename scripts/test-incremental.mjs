@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot } from '../source/incremental.js';
+import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
 import { A1_SOURCE, A1_URL } from '../source/a1.js';
+import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -81,5 +82,19 @@ assert.deepEqual(a1Merged.lastUpdatedSources, ['a1']);
 assert.equal(a1Merged.lastFullCheckedAt, previous.checkedAt);
 assert.deepEqual(a1Merged.jobs.slice(0, -1), telecomMerged.jobs);
 assert.throws(() => mergeA1Snapshot(telecomMerged, { jobs: [{ ...a1Job, url: 'https://bad.invalid/' }],
+  progress: { checked: 1, total: 1 } }), /neveljaven/);
+const petrolJob = { id: 'petrol:a0NQA000000TIJJ', source: PETROL_SOURCE, company: 'Petrol d.d.',
+  title: 'Prodajalec', location: 'Ljubljana', description: 'Skrb za prodajno mesto in stranke',
+  url: 'https://www.petrol.eu/sl/prosto-delovno-mesto/a0NQA000000TIJJ.html' };
+const petrolBase = { ...a1Merged, planned: [...a1Merged.planned, { name: 'Petrol' }] };
+const petrolMerged = mergePetrolSnapshot(petrolBase, { jobs: [petrolJob],
+  progress: { checked: 1, total: 1, pending: false } }, '2026-12-01T10:00:00Z');
+assert.equal(petrolMerged.jobs.length, 6);
+assert.equal(petrolMerged.sources.find(s => s.id === 'petrol').url, PETROL_URL);
+assert.equal(petrolMerged.planned.some(s => s.name === 'Petrol'), false);
+assert.equal(petrolMerged.lastFullCheckedAt, previous.checkedAt);
+assert.deepEqual(petrolMerged.lastUpdatedSources, ['petrol']);
+assert.deepEqual(petrolMerged.jobs.slice(0, -1), a1Merged.jobs);
+assert.throws(() => mergePetrolSnapshot(petrolBase, { jobs: [{ ...petrolJob, url: 'http://www.petrol.eu/' }],
   progress: { checked: 1, total: 1 } }), /neveljaven/);
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
