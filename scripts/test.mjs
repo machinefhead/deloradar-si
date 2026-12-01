@@ -146,7 +146,8 @@ assert.match(page, /id="planned"><div class="sourcecard"><p>Pridobivam seznam ne
 assert.doesNotMatch(page, /Za ta iskalnika še nimamo samodejnega izvoza/, 'Ko EURES priključimo, ne sme ostati zastarelo navodilo');
 assert.doesNotMatch(page, /id="showCatalog"|id="topSources"|function showSources\(/, 'Odvečna gumba za prikaz istih povezav morata biti odstranjena');
 assert.doesNotMatch(page, /sidebar\.sources-open/, 'Seznam virov ne sme zahtevati dodatne mobilne navigacije');
-assert.match(script, /planned\.filter\(function\(s\)\{return s\.name!=='Careerjet'&&!linkedNames\.has\(s\.name\)\}\)/, 'Na dnu pokažemo samo smiselne nepovezane vire, brez Careerjeta');
+assert.match(script, /planned\.filter\(function\(s\)\{return !excludedPlanned\.has\(s\.name\)&&!linkedNames\.has\(s\.name\)\}\)/, 'Na dnu pokažemo samo smiselne nepovezane vire');
+assert.match(script, /excludedPlanned=new Set\(\['Careerjet','SPAR Slovenija','HOFER Slovenija','Zaposlitev.net','Iskra'\]\)/, 'Blokirani ali prazni portali niso javni kandidati');
 assert.match(script, /safe\(s\.status\|\|'V raziskavi'\)/, 'Status raziskave vira mora biti viden');
 assert.match(script, /sources\.slice\(\)\.sort\(function\(a,b\)\{return b\.count-a\.count/, 'Seznam virov naj bo razvrščen po količini oglasov');
 assert.doesNotMatch(page, /Več oglasov na velikih portalih/, 'Povezana portala se ne smeta prikazovati kot nepovezana');
@@ -159,9 +160,9 @@ const plannedBlock=collectorSource.match(/const PLANNED = \[([\s\S]*?)\n\];/)?.[
 assert.ok(plannedBlock.includes('ZRSZ / PoiščiDelo')&&!plannedBlock.includes("name: 'Careerjet'"),'Careerjet kot agregator odstranimo iz katalogiziranih kandidatov');
 assert.ok(!plannedBlock.includes("name: 'MojeDelo.com'")&&!plannedBlock.includes("name: 'Zaposlitev.info'"),'Že povezanih portalov ne podvajamo med dodatnimi viri');
 assert.match(plannedBlock,/EURES \(Slovenija\).*locationCodes=si/,'EURES mora odpreti iskanje, omejeno na Slovenijo');
-assert.ok((plannedBlock.match(/\{ name:/g)||[]).length>=6,'Katalog mora vsebovati smiselne naslednje kandidate');
-for(const name of ['SPAR Slovenija','HOFER Slovenija','Iskra']) {
-  assert.ok(plannedBlock.includes("name: '"+name+"'"),'Potencialni kandidat manjka: '+name);
+assert.ok((plannedBlock.match(/\{ name:/g)||[]).length<=2,'Javni katalog ne sme kopičiti blokiranih kandidatov');
+for(const name of ['SPAR Slovenija','HOFER Slovenija','Iskra','Zaposlitev.net']) {
+  assert.ok(!plannedBlock.includes("name: '"+name+"'"),'Nedosegljiv ali prazen kandidat ne sodi na javni seznam: '+name);
 }
 assert.ok(!plannedBlock.includes("name: 'OTP banka'"),'Povezana OTP banka ne sme ostati v katalogu nepovezanih');
 assert.match(collectorSource,/EMPLOYER_MIRRORS\.map\(item => \(\{ id: 'mirror_' \+ item\.id, name: item\.name, url: item\.url \}\)\)/, 'Posredni izvor delodajalcev mora biti v seznamu povezanih virov');
@@ -171,7 +172,7 @@ for(const name of ['Slovenske železnice','Prohuman','Pošta Slovenije','Bolha Z
 assert.doesNotMatch(collectorSource, /id: 'spar', name: 'SPAR Slovenija'/, 'SPAR HTTP 403 v GitHub Actions ne sme blokirati celotne objave');
 assert.match(collectorSource, /id: 'firstjob', name: 'FirstJob \(študentsko delo\)'/, 'FirstJob mora biti ločen povezan vir');
 assert.match(collectorSource, /id: 'cinkarna', name: 'Cinkarna Celje'/, 'Cinkarna Celje mora biti ločen povezan vir');
-assert.match(plannedBlock, /GitHub Actions HTTP 403/, 'Razlog blokade SPAR mora biti viden na strani');
+assert.match(plannedBlock, /SPAR 403/, 'Razlog izločitve SPAR je dokumentiran v kodi, ne v javnem katalogu');
 assert.doesNotMatch(plannedBlock,/\{ name: 'LinkedIn Jobs'/,'LinkedIn iz javnega posrednega vira je med povezanimi');
 assert.match(collectorSource,/id: 'linkedin', name: LINKEDIN_SOURCE/,'Povezan LinkedIn mora biti razviden med viri');
 assert.doesNotMatch(page, /Ob odprtju preberemo zadnji objavljeni posnetek/, 'Podvojeno pojasnilo pod tabelo je odvečno');
@@ -220,7 +221,8 @@ assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /uradni iskalni
   'Stanje povezav mora pošteno prikazati različno število iz obeh uradnih seznamov');
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /opis v DeloRadarju in iskanje ZRSZ/, 'Manjkajoči uradni ID dobi pošteno označen način dostopa');
 assert.match(sourceElements.get('sourceStatus').innerHTML, /EURES/);
-assert.match(sourceElements.get('planned').innerHTML, /HOFER Slovenija/);
+assert.doesNotMatch(sourceElements.get('planned').innerHTML, /HOFER Slovenija|SPAR Slovenija/, 'Prazni in blokirani viri niso vidni v katalogu');
+assert.match(sourceElements.get('planned').innerHTML, /ni novih preverjenih kandidatov/, 'Prazen katalog ima nevtralno sporočilo');
 assert.doesNotMatch(sourceElements.get('planned').innerHTML, /Careerjet/, 'Stari javni posnetki lahko vsebujejo Careerjet, vendar ga UI skrije');
 assert.doesNotMatch(sourceElements.get('planned').innerHTML, /EURES/, 'Povezanega EURES ne smemo prikazati kot nepovezan vir');
 assert.equal(sourceElements.get('notice').innerHTML, '', 'Ko vsi viri delujejo, ne prikazujemo opozorila');

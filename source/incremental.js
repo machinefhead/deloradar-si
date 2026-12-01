@@ -5,6 +5,7 @@ import { KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { A1_SOURCE, A1_URL } from './a1.js';
 import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
+import { T2_SOURCE, T2_URL } from './t2.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -47,7 +48,8 @@ function mergeSourceSnapshot(baseline, result, target, now) {
     }
   }
   return { ...baseline, jobs, sources,
-    planned: baseline.planned.filter(p => p.name !== 'Careerjet' && p.name !== target.name && !target.plannedNames.includes(p.name)),
+    planned: baseline.planned.filter(p => !['Careerjet', 'SPAR Slovenija', 'HOFER Slovenija',
+      'Zaposlitev.net', 'Iskra', target.name, ...target.plannedNames].includes(p.name)),
     discovery: result.state ? { ...baseline.discovery, [target.id]: result.state } : baseline.discovery,
     lastFullCheckedAt: baseline.lastFullCheckedAt || baseline.checkedAt,
     captureMode: 'incremental', lastUpdatedSources: [target.id], checkedAt: now };
@@ -84,4 +86,10 @@ export function mergePetrolSnapshot(baseline, result, now = new Date().toISOStri
   return mergeSourceSnapshot(baseline, result, { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL,
     plannedNames: ['Petrol'], validate: job => /^petrol:a0N[A-Za-z0-9]{8,18}$/.test(job.id) &&
       job.url === `https://www.petrol.eu/sl/prosto-delovno-mesto/${job.id.slice(7)}.html` }, now);
+}
+
+export function mergeT2Snapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, { id: 't2', name: T2_SOURCE, url: T2_URL,
+    plannedNames: [], validate: job => /^t2:prosto-delovno-mesto-[a-z0-9-]{8,100}$/.test(job.id) &&
+      job.url === `https://www.t-2.net/${job.id.slice(3)}` }, now);
 }

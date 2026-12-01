@@ -35,8 +35,10 @@ try {
     await page.locator('button.jobtitle').first().waitFor({ timeout: 20000 });
     assert.equal(downloads.length, 0, 'JSON se ne sme prenesti samodejno ob odprtju strani');
     const linkedNames = new Set(snapshot.sources.map(source => source.name));
+    const excludedPending = new Set(['Careerjet', 'SPAR Slovenija', 'HOFER Slovenija',
+      'Zaposlitev.net', 'Iskra']);
     const expectedPending = (snapshot.planned || []).filter(source =>
-      source.name !== 'Careerjet' && !linkedNames.has(source.name)).length;
+      !excludedPending.has(source.name) && !linkedNames.has(source.name)).length;
     assert.equal(await page.locator('#planned .sourcecard').count(), expectedPending,
       'Na dnu mora biti natanko toliko nepovezanih kandidatov, kot jih še ostane');
     assert.equal(await page.locator('#sourceDetails').evaluate(element => element.open), false,

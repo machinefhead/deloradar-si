@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot } from '../source/incremental.js';
+import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
 import { A1_SOURCE, A1_URL } from '../source/a1.js';
 import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
+import { T2_SOURCE, T2_URL } from '../source/t2.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -27,8 +28,7 @@ assert.equal(merged.sources[1].mjob.total, 1844);
 assert.equal(merged.discovery.linkedin.preserved, true);
 assert.equal(merged.lastFullCheckedAt, previous.checkedAt);
 assert.equal(merged.captureMode, 'incremental');
-assert.equal(merged.planned.length, 1);
-assert.ok(merged.planned[0].name.includes('SPAR'));
+assert.equal(merged.planned.length, 0, 'Blokirani SPAR ni javni kandidat');
 const second = mergeMjobSnapshot(merged, { ...result, jobs: [{ ...job, description: 'Nov opis' }] }, '2026-11-28T10:00:00Z');
 assert.equal(second.jobs.length, 2);
 assert.equal(second.jobs[1].description, 'Nov opis');
@@ -96,5 +96,22 @@ assert.equal(petrolMerged.lastFullCheckedAt, previous.checkedAt);
 assert.deepEqual(petrolMerged.lastUpdatedSources, ['petrol']);
 assert.deepEqual(petrolMerged.jobs.slice(0, -1), a1Merged.jobs);
 assert.throws(() => mergePetrolSnapshot(petrolBase, { jobs: [{ ...petrolJob, url: 'http://www.petrol.eu/' }],
+  progress: { checked: 1, total: 1 } }), /neveljaven/);
+const t2Job = { id: 't2:prosto-delovno-mesto-inzenirka-za-it-sisteme-mz-0326',
+  source: T2_SOURCE, company: 'T-2 d.o.o.', title: 'Inženir(ka) za IT sisteme (m/ž)',
+  location: 'Maribor', date: '', deadline: '', description: 'Upravljanje Linux strežnikov in infrastrukture.',
+  url: 'https://www.t-2.net/prosto-delovno-mesto-inzenirka-za-it-sisteme-mz-0326' };
+const t2Base = { ...petrolMerged, planned: [{ name: 'SPAR Slovenija' }, { name: 'HOFER Slovenija' },
+  { name: 'Zaposlitev.net' }, { name: 'Iskra' }, { name: 'EURES (Slovenija)' }] };
+const t2Merged = mergeT2Snapshot(t2Base, { jobs: [t2Job],
+  progress: { checked: 1, total: 1, pending: false } }, '2026-12-01T10:00:00Z');
+assert.equal(t2Merged.jobs.length, 7);
+assert.equal(t2Merged.sources.find(s => s.id === 't2').url, T2_URL);
+assert.equal(t2Merged.sources.find(s => s.id === 'petrol').count, 1);
+assert.equal(t2Merged.sources.find(s => s.id === 'optius').count, 1);
+assert.deepEqual(t2Merged.planned.map(p => p.name), ['EURES (Slovenija)']);
+assert.deepEqual(t2Merged.lastUpdatedSources, ['t2']);
+assert.equal(t2Merged.lastFullCheckedAt, previous.checkedAt);
+assert.throws(() => mergeT2Snapshot(t2Base, { jobs: [{ ...t2Job, url: 'https://invalid.example/' }],
   progress: { checked: 1, total: 1 } }), /neveljaven/);
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
