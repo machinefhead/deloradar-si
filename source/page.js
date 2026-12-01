@@ -492,8 +492,9 @@ export const page = String.raw`<!doctype html>
         $('sourcesNum').textContent=active;
         document.querySelector('.stats .stat:nth-child(2) .foot').textContent='od '+sources.length+' povezanih';
         var linkedNames=new Set(sources.map(function(s){return s.name}));
-        var pending=planned.filter(function(s){return s.name!=='Careerjet'&&!linkedNames.has(s.name)}).slice().sort(function(a,b){return (a.priority||3)-(b.priority||3)||a.name.localeCompare(b.name,'sl')});
-        $('planned').innerHTML=pending.map(function(s){return '<div class="sourcecard"><a target="_blank" rel="noopener noreferrer" href="'+safe(s.href)+'">'+safe(s.name)+' ↗</a><p>'+safe(s.note)+'</p><span class="tag">'+safe(s.status||'V raziskavi')+'</span></div>'}).join('')||'<p>Vsi načrtovani viri so trenutno povezani.</p>';
+        var excludedPlanned=new Set(['Careerjet','SPAR Slovenija','HOFER Slovenija','Zaposlitev.net','Iskra']);
+        var pending=planned.filter(function(s){return !excludedPlanned.has(s.name)&&!linkedNames.has(s.name)}).slice().sort(function(a,b){return (a.priority||3)-(b.priority||3)||a.name.localeCompare(b.name,'sl')});
+        $('planned').innerHTML=pending.map(function(s){return '<div class="sourcecard"><a target="_blank" rel="noopener noreferrer" href="'+safe(s.href)+'">'+safe(s.name)+' ↗</a><p>'+safe(s.note)+'</p><span class="tag">'+safe(s.status||'V raziskavi')+'</span></div>'}).join('')||'<p>Trenutno ni novih preverjenih kandidatov za povezavo.</p>';
         var broken=sources.filter(function(s){return s.status!=='live'});
         $('notice').innerHTML=broken.length?'<div class="notice">Pozor: '+broken.map(function(x){return safe(x.name)}).join(', ')+' trenutno ni dosegljiv. Spodaj so samo uspešno pridobljeni oglasi.</div>':'';
       }

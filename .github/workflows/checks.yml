@@ -47,5 +47,10 @@ jobs:
         env:
           INCREMENTAL_SOURCE: petrol
         run: npm run build:incremental
+      - name: Preveri uradni seznam T-2 (samo ta vir)
+        if: contains(github.event.pull_request.title, '[import:t2]')
+        env:
+          INCREMENTAL_SOURCE: t2
+        run: npm run build:incremental
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
