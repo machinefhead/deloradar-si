@@ -18,22 +18,10 @@ jobs:
           node --input-type=module <<'JS'
           const agent = 'DeloRadar/0.1 (personal job listing index)';
           const candidates = [
-            ['NLB','https://www.nlbgroup.com/si-sl/kariera/prosta-delovna-mesta', /\bnlb\b/i],
-            ['Sparkasse','https://www.sparkasse.si/sl/o-banki-sparkasse/zaposlovanje', /\bsparkasse\b/i],
-            ['Triglav','https://www.triglav.eu/sl/kariera/triglav-zaposlitev/prosta-delovna-mesta', /\btriglav\b/i],
-            ['Generali','https://www.generali.si/o-nas/zaposlitev/prosta-delovna-mesta', /\bgenerali\b/i],
-            ['Hisense Gorenje','https://si.gorenje.com/zaposlitev', /\b(?:gorenje|hisense)\b/i],
-            ['BSH','https://www.bsh-group.com/si/sl/index.html', /\bbsh\b/i],
-            ['Impol','https://www.impol.si/ljudje-in-kariera/zaposlitev/', /\bimpol\b/i],
-            ['Talum','https://www.talum.si/prosta_talum.html', /\btalum\b/i],
-            ['SIJ','https://www.sij.si/postopek-zaposlovanja', /\bsij\b/i],
-            ['DARS',null, /\bdars\b/i],
-            ['ELES','https://www.eles.si/Zaposlitev/Prosta-delovna-mesta/RazpisId/0', /\beles\b/i],
-            ['DEM','https://www.dem.si/sl/o-druzbi/zaposlitev-02/', /\b(?:dem|dravske elektrarne)\b/i],
-            ['IKEA','https://jobs.ikea.com/sl/lokacija/szlovenia-jobs/22908/3190538/2', /\bikea\b/i],
-            ['Müller','https://www.mueller.si/o-podjetju/zaposlitev/prosta-delovna-mesta/', /\b(?:muller|mueller)\b/i],
-            ['Eurospin','https://www.eurospin.si/radi-delamo-radi-zivimo/', /\beurospin\b/i],
-            ['OTP',null, /\botp\b/i],
+            ['Kadring / Impol','https://zaposlovanje.kadring.si/jobs/posluzevalec-strojev-in-naprav-5810', /\b(?:impol|kadring)\b/i],
+            ['Generali 1','https://www.generali.si/o-nas/zaposlitev/prosta-delovna-mesta/oglas?jobId=a0KJy000000qVanMAE', /\bgenerali\b/i],
+            ['Generali 2','https://www.generali.si/o-nas/zaposlitev/prosta-delovna-mesta/oglas?jobId=a0KSe00000L2aPtMAJ', /\bgenerali\b/i],
+            ['Generali 3','https://www.generali.si/o-nas/zaposlitev/prosta-delovna-mesta/oglas?jobId=a0KSe00000MmrYPMAZ', /\bgenerali\b/i],
           ];
           const normalize = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
           const plain = s => String(s || '').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
@@ -82,17 +70,20 @@ jobs:
               const page=await get(url);
               console.log('Seznam HTTP',page.status);
               if(page.status!==200)continue;
-              const found=new Map();
-              for(const m of page.body.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-                let u;try{u=new URL(m[1].replace(/&amp;/g,'&'),url);}catch{continue;}
-                const title=plain(m[2]).slice(0,160);
-                if(u.protocol!=='https:'||u.hash||!/(?:job|career|karier|zaposl|razpis|delovn|fledge|csod|optius|mojedelo)/i.test(u.href)||/privacy|prijav|login|register|baza|javascript|mailto|share/i.test(u.pathname))continue;
-                if(u.href===url||!title)continue;
-                found.set(u.href,{title,url:u.href.split('#')[0],exactTitleMatch:existing.some(j=>normalize(j.title)===normalize(title))});
+              const html=page.body;
+              const tidy=s=>plain(s).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'').slice(0,200);
+              const schemas=[];
+              for(const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
+                try{const parsed=JSON.parse(m[1]);for(const x of (Array.isArray(parsed)?parsed:parsed['@graph']||[parsed]))if(x['@type']==='JobPosting'||x['@type']?.includes?.('JobPosting'))schemas.push({title:tidy(x.title),company:tidy(x.hiringOrganization?.name),location:x.jobLocation?.address??null,deadline:x.validThrough,date:x.datePosted,descriptionLength:plain(x.description).length,keys:Object.keys(x),exactTitleMatch:existing.some(j=>normalize(j.title)===normalize(x.title))});}catch{}
               }
-              console.log('Kandidatne povezave:',JSON.stringify([...found.values()].slice(0,25)));
-              console.log('Datumi:',JSON.stringify([...new Set(plain(page.body).match(/\b\d{1,2}\.\s*\d{1,2}\.\s*20\d{2}\b/g)||[])].slice(0,20)));
-              console.log('Izrecno prazen:',/trenutno ne (?:iščemo|razpisujemo)|ni prostih delovnih mest|no open positions/i.test(plain(page.body)));
+              console.log('JobPosting:',JSON.stringify(schemas));
+              console.log('Naslov:',tidy(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]));
+              console.log('Naslovi:',JSON.stringify([...html.matchAll(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/gi)].map(m=>tidy(m[1])).slice(0,25)));
+              const text=plain(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,''));
+              console.log('Datumi:',JSON.stringify([...new Set(text.match(/\b\d{1,2}\.\s*\d{1,2}\.\s*20\d{2}\b/g)||[])].slice(0,20)));
+              const nav=[...html.matchAll(/<(?:main|article|section|div)\b[^>]*(?:id|class)=["'][^"']*(?:job-detail|job-description|job-content|vacancy|razpis|oglas)[^"']*["'][^>]*>/gi)].map(m=>m[0].slice(0,180));
+              console.log('Struktura opisa:',JSON.stringify(nav.slice(0,20)));
+              console.log('Dolžina vidnega besedila:',text.length);
             }catch(e){console.log('Prekinjeno:',String(e.message).slice(0,200));}
           }
           console.log('Samo diagnostika, brez objave in zajema povezanih portalov.');
