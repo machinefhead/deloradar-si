@@ -80,11 +80,36 @@ function locationOf(posting) {
   }).filter(Boolean).join(' / ').slice(0, 180);
 }
 
+function fromVisibleHtml(html, candidate, now) {
+  // Nekatere uradne strani imajo poln javni opis, ne pa JobPosting JSON-LD.
+  // Uporabimo samo jasne naslove sklopov iz iste javne HTML strani.
+  const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const title = clean(heading).slice(0, 300);
+  const text = clean(html);
+  const start = text.search(/Na kratko o delovnem mestu/i);
+  const end = start >= 0 ? text.indexOf('Oddajte prijavo', start) : -1;
+  if (!title || start < 0 || end < 0 || end <= start) {
+    throw Error('Petrol: javni razpis nima prepoznanega naslova ali vsebine');
+  }
+  const description = text.slice(start, end).trim().slice(0, 8000);
+  const place = description.match(/Kraj opravljanja dela\s*\n([\s\S]*?)(?=\n\s*(?:Naloge, ki vas pričakujejo|Naloge in odgovornosti|Naloge in zadolžitve)\b)/i)?.[1];
+  const location = clean(place).slice(0, 180);
+  if (!location || description.length < 100) throw Error('Petrol: kraj ali celoten opis manjka');
+  const deadline = dateInText(description);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Ljubljana',
+    year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  if (deadline && deadline < today) return null;
+  return { id: `petrol:${candidate.id}`, source: PETROL_SOURCE,
+    company: /^GEOPLIN\b/i.test(title) ? 'Geoplin d.o.o.' : PETROL_SOURCE,
+    title, location, description, date: '', deadline, url: candidate.url };
+}
+
 export function parsePetrolJob(html, candidate, now = new Date().toISOString()) {
   const verified = exactUrl(candidate?.url);
   if (!verified || verified.id !== candidate.id) throw Error('Petrol: nepravilna povezava oglasa');
   const postings = postingsIn(html);
-  if (postings.length !== 1) throw Error('Petrol: ni enoličnega javnega JobPosting');
+  if (!postings.length) return fromVisibleHtml(html, candidate, now);
+  if (postings.length !== 1) throw Error('Petrol: več neujemajočih se JobPosting zapisov');
   const posting = postings[0];
   if (posting.url && new URL(posting.url, ORIGIN).href !== candidate.url) {
     throw Error('Petrol: strukturirani oglas kaže drugam');

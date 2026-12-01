@@ -39,7 +39,23 @@ assert.equal(parsePetrolJob(details(first, '2026-11-29'),
 assert.throws(() => parsePetrolJob(details(first), { id: 'a0NQA000000TIJJ', url: second }), /povezava/);
 assert.throws(() => parsePetrolJob(details(second), { id: 'a0NQA000000TIJJ', url: first }), /kaže drugam/);
 assert.throws(() => parsePetrolJob('<html>Vnesite prijavo</html>',
-  { id: 'a0NQA000000TIJJ', url: first }), /JobPosting/);
+  { id: 'a0NQA000000TIJJ', url: first }), /naslova ali vsebine/);
+const visibleDetail = `<html><nav>Prosta delovna mesta</nav><main>
+<h1>PRODAJALEC NA PRODAJNEM MESTU LJUBLJANA (M/Ž)</h1>
+<h2>Na kratko o delovnem mestu</h2><p>V Petrolovi ekipi iščemo sodelavce, ki želijo
+skupaj z nami skrbeti za prodajno mesto in kupce.</p>
+<h2>Kraj opravljanja dela</h2><p>Dunajska cesta 50, Ljubljana</p>
+<h2>Naloge, ki vas pričakujejo</h2><ul><li>Svetovanje kupcem.</li><li>Sprejem blaga.</li></ul>
+<h2>Novemu sodelavcu nudimo</h2><p>Osebni razvoj, urejeno delovno okolje in uvajanje.
+Prijave sprejemamo najkasneje do 12.12.2026.</p>
+<a href="/prijava">Oddajte prijavo</a></main><footer>Kontakt</footer></html>`;
+const htmlJob = parsePetrolJob(visibleDetail, { id: 'a0NQA000000TIJJ', url: first },
+  '2026-12-01T10:00:00Z');
+assert.equal(htmlJob.company, 'Petrol');
+assert.equal(htmlJob.location, 'Dunajska cesta 50, Ljubljana');
+assert.equal(htmlJob.deadline, '2026-12-12');
+assert.match(htmlJob.description, /Sprejem blaga/);
+assert.doesNotMatch(htmlJob.description, /Kontakt/);
 
 const calls = [];
 const mockFetch = async (url, opts) => {
