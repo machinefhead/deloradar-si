@@ -121,4 +121,16 @@ const second = await getEmployerViaDelovnaMesta(novartis, {
 });
 assert.equal(second.length, 1);
 assert.equal(requested.length, 3); // Opis ostane veljaven iz predpomnilnika.
+const expired = await getEmployerViaDelovnaMesta(novartis, {
+  fetchText: async url => url === viaUrl ? posting({ ...schema, validThrough: '2026-11-01' }) : companyHtml,
+  now: '2026-11-26T10:00:00Z',
+});
+assert.deepEqual(expired, [], 'Samo potekli oglasi so veljaven prazen seznam, ne napaka vira');
+await assert.rejects(() => getEmployerViaDelovnaMesta(novartis, {
+  fetchText: async url => {
+    if (url === viaUrl) throw Error('HTTP 503');
+    return companyHtml;
+  },
+  now: '2026-11-26T10:00:00Z',
+}), /nepopoln javni HTTP zajem/, 'Prazen seznam zaradi dejanske HTTP napake mora še vedno ustaviti objavo');
 console.log('Večji manjkajoči delodajalci: popolni opisi, javni JSON, preverjene izvorne povezave in predpomnilnik uspešni.');

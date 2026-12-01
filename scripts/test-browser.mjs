@@ -44,8 +44,8 @@ try {
       'Dosegljivost mora biti vidna neposredno ob puščici znotraj panela');
     assert.equal((await page.locator('.sourcespanel .sectionlabel').innerText()).toLocaleLowerCase('sl'), 'stanje povezav',
       'Uokvirjeno stanje povezav mora ohraniti prejšnji naslov');
-    assert.match(await page.locator('#nextUpdate').innerText(), /Naslednji predvideni zajem:/,
-      'Glava mora kazati predvideni naslednji termin');
+    assert.equal(await page.locator('#nextUpdate').innerText(), 'Naslednji celotni zajem: po zaključku dodajanja virov',
+      'Glava ne sme napovedovati termina ustavljenega polnega zajema');
     const fullCapture = snapshot.captureMode === 'incremental' ? snapshot.lastFullCheckedAt : snapshot.checkedAt;
     const fullCaptureLabel = fullCapture ? new Intl.DateTimeFormat('sl-SI', {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Ljubljana',

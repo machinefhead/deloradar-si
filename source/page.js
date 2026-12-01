@@ -190,11 +190,11 @@ export const page = String.raw`<!doctype html>
 </head>
 <body>
   <div class="shell">
-    <header class="topbar"><a class="brand" href="./"><span class="mark">⌁</span><span>Delo<span>Radar</span></span></a><div class="refreshbox"><div class="refreshmeta"><p class="refreshinfo" id="updated">Zadnji celotni zajem: —</p><p class="refreshinfo" id="nextUpdate">Naslednji predvideni zajem: —</p></div><button id="refresh" class="refresh" type="button">↻ &nbsp; Osveži oglase</button></div></header>
+    <header class="topbar"><a class="brand" href="./"><span class="mark">⌁</span><span>Delo<span>Radar</span></span></a><div class="refreshbox"><div class="refreshmeta"><p class="refreshinfo" id="updated">Zadnji celotni zajem: —</p><p class="refreshinfo" id="nextUpdate">Naslednji celotni zajem: po zaključku dodajanja virov</p></div><button id="refresh" class="refresh" type="button">↻ &nbsp; Osveži oglase</button></div></header>
     <section class="intro"><div><div class="eyebrow">Tvoj pregled slovenskega trga dela</div><h1>Vsa zanimiva dela.<br>Na enem mestu.</h1></div></section>
     <section class="stats" aria-label="Statistika"><div class="stat highlight"><span class="kicker">Zajeti oglasi</span><span class="n" id="total">—</span><span class="lightdot"></span><span class="foot">v povezanih virih</span></div><div class="stat"><span class="kicker">Povezani viri</span><span class="n" id="sourcesNum">—</span><span class="foot">od 2 začetnih</span></div><div class="stat"><span class="kicker">Shranjeni</span><span class="n" id="savedNum">0</span><span class="foot">v tem brskalniku</span></div><div class="stat"><span class="kicker">Kontaktirani</span><span class="n" id="appliedNum">0</span><span class="foot">označeno ročno</span></div></section>
     <div class="content"><aside class="sidebar"><div class="panel"><div class="filterhead"><div class="sectionlabel">Filtriraj oglase</div><button class="clear" id="clear" type="button">Počisti</button></div><div class="filtergroup"><label for="search">Naziv, podjetje ali kraj</label><input class="field" type="search" id="search" placeholder="npr. električar, Maribor" autocomplete="off"></div><div class="filtergroup"><label for="sourceFilter">Zaposlitveni portal</label><select class="field" id="sourceFilter"><option value="">Vsi povezani</option><option>Optius</option><option>Kariera.si</option></select></div><div class="filtergroup"><label for="place">Lokacija</label><input class="field" id="place" placeholder="Cela Slovenija"></div><div class="filtergroup"><label>Moje oznake</label><label class="checkrow"><input type="checkbox" id="onlySaved"> Samo shranjeni</label><label class="checkrow"><input type="checkbox" id="hideApplied"> Skrij kontaktirane</label></div></div>
-      <div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav</div><details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">Preverjam povezave …</span><span class="combo-chevron" aria-hidden="true"></span></summary><div class="sourceslist" id="sourceStatus"><div class="sourceitem"><span class="name">Preverjam vire …</span></div></div><details class="sourceinsights" id="sourceInsights"><summary>Podrobnosti zajema in dvojniki</summary><div id="sourceInsightsBody" class="sourceinsights-body"></div></details><div class="srcfooter">Polni zajem poteka enkrat dnevno. Ciljni uvozi preverijo samo izbrane nove vire.</div></details></div></aside>
+      <div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav</div><details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">Preverjam povezave …</span><span class="combo-chevron" aria-hidden="true"></span></summary><div class="sourceslist" id="sourceStatus"><div class="sourceitem"><span class="name">Preverjam vire …</span></div></div><details class="sourceinsights" id="sourceInsights"><summary>Podrobnosti zajema in dvojniki</summary><div id="sourceInsightsBody" class="sourceinsights-body"></div></details><div class="srcfooter">Samodejni celotni zajemi so začasno ustavljeni. Ciljni uvozi preverjajo samo nove vire.</div></details></div></aside>
     <button class="backtotop" id="backToTop" type="button" aria-label="Na vrh strani" title="Na vrh strani" hidden>↑</button>
     <main class="mainpanel"><div class="tablehead"><h2>Aktualna delovna mesta <span class="countsub" id="found">Pridobivam oglase …</span></h2><div class="actions"><select id="sort" class="sortselect" aria-label="Razvrščanje"><option value="new">Najnovejši najprej</option><option value="title">Po nazivu A–Ž</option><option value="source">Po viru</option></select><button class="outline" id="exportFiltered" type="button" title="Prenesi vse zadetke trenutnih filtrov in izbranega združevanja dvojnikov">↓ Izvozi filtrirane (JSON)</button><button class="outline" id="exportAll" type="button" title="Prenesi vse izvorne oglase iz trenutnega posnetka, ne glede na filtre">↓ Izvozi vse (JSON)</button></div></div><div id="activeFilters" class="activefilters" aria-label="Aktivni filtri" hidden></div><div id="notice" role="status" aria-live="polite"></div><div class="tablewrap"><div id="progress" class="loader"></div><table class="listtable"><thead><tr><th style="width:35%">Delovno mesto</th><th style="width:15%">Lokacija</th><th style="width:14%">Portal</th><th style="width:12%">Objava</th><th style="width:12%">Status</th><th style="width:12%">Oglas</th></tr></thead><tbody id="jobRows"><tr><td colspan="6" class="empty">Povezujem se s portali …</td></tr></tbody></table><div class="more" id="summary">Klikni naziv za podrobnosti ali ↗ za izvorno objavo.</div></div></main></div>
     <dialog id="jobDialog" class="jobdialog" aria-labelledby="detailTitle"><button id="closeJobDialog" class="detailclose" type="button" aria-label="Zapri podrobnosti">×</button><div id="jobDetailBody"></div></dialog>
@@ -418,7 +418,7 @@ export const page = String.raw`<!doctype html>
         $('refresh').textContent='↻ Preberi testni posnetek';
         $('refresh').title='Lokalni ZIP se brez novega paketa ne osvežuje';
       }else{
-        document.querySelector('.srcfooter').textContent='Polni zajem poteka enkrat dnevno. Ciljni uvozi preverijo samo izbrane nove vire.';
+        document.querySelector('.srcfooter').textContent='Samodejni celotni zajemi so začasno ustavljeni. Ciljni uvozi preverjajo samo nove vire.';
         var manualLink=document.createElement('a');manualLink.className='refresh';
         manualLink.href='https://github.com/machinefhead/deloradar-si/actions/workflows/pages.yml';
         manualLink.target='_blank';manualLink.rel='noopener noreferrer';manualLink.textContent='↻ Osveži';
@@ -426,15 +426,10 @@ export const page = String.raw`<!doctype html>
         $('refresh').replaceWith(manualLink);
       }
       function localDateTime(date){return new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(date)}
-      function nextPlannedCapture(now){
-        var year=now.getUTCFullYear(),month=now.getUTCMonth(),day=now.getUTCDate();
-        var morning=new Date(Date.UTC(year,month,day,5,17));
-        return now<morning?morning:new Date(Date.UTC(year,month,day+1,5,17));
-      }
       function updateNextCapture(){
-        $('nextUpdate').textContent=offline?'Naslednji zajem: samo z novim lokalnim paketom':'Naslednji predvideni zajem: '+localDateTime(nextPlannedCapture(new Date()));
+        $('nextUpdate').textContent=offline?'Naslednji zajem: samo z novim lokalnim paketom':'Naslednji celotni zajem: po zaključku dodajanja virov';
       }
-      updateNextCapture();if(!offline)window.setInterval(updateNextCapture,60000);
+      updateNextCapture();
       function getState(id){return state[id]||{}}
       var duplicateGroups=new Map(),groupById=new Map();
       function groupEnabled(){return $('groupDuplicates').checked}

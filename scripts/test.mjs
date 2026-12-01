@@ -125,12 +125,11 @@ assert.match(script, /window\.addEventListener\('scroll',updateBackToTop,\{passi
 assert.match(page, /manualLink\.textContent='↻ Osveži'/, 'Osveži mora biti povezava na ročni zajem v GitHub Actions');
 assert.match(page, /\$\('refresh'\)\.replaceWith\(manualLink\)/, 'Podvojeni gumb za branje istega posnetka ne sme ostati na javni strani');
 assert.match(page, /<header class="topbar">[\s\S]*?id="updated"[\s\S]*?id="nextUpdate"[\s\S]*?id="refresh"[\s\S]*?<\/header>/, 'V glavi morata biti časa levo, gumb Osveži pa desno');
-assert.match(script, /function nextPlannedCapture\(now\)/, 'Naslednji predvideni zajem mora temeljiti na urniku GitHub Actions');
-assert.match(script, /Date\.UTC\(year,month,day,5,17\)/, 'Jutranji termin je 05:17 UTC');
-assert.doesNotMatch(script, /Date\.UTC\(year,month,day,17,17\)/, 'Odvečni večerni termin mora biti odstranjen');
+assert.doesNotMatch(script, /function nextPlannedCapture\(now\)/, 'Med dodajanjem virov ne napovedujemo termina ustavljenega urnika');
+assert.match(script, /Naslednji celotni zajem: po zaključku dodajanja virov/, 'V glavi mora biti pojasnjeno, da je samodejni polni zajem ustavljen');
 assert.doesNotMatch(page, /● Javni pregled|Poišči priložnosti iz trenutno povezanih virov/, 'Odvečni opis in oznaka javnega pregleda ne smeta ostati');
-assert.match(page, /class="srcfooter">Polni zajem poteka enkrat dnevno\./, 'Stanje povezav mora kazati dnevni urnik');
-assert.match(page, /\.srcfooter'\)\.textContent='Polni zajem poteka enkrat dnevno\./, 'Javna stran ne sme prepisati novega urnika');
+assert.match(page, /class="srcfooter">Samodejni celotni zajemi so začasno ustavljeni\./, 'Stanje povezav mora kazati začasno ustavitev');
+assert.match(page, /\.srcfooter'\)\.textContent='Samodejni celotni zajemi so začasno ustavljeni\./, 'Javna stran ne sme prepisati stanja ustavitve');
 assert.match(page, /id="sourceSummary"/, 'Povzetek dosegljivosti virov mora biti viden brez odpiranja seznama');
 assert.match(page, /<details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">/, 'Povzetek dosegljivosti mora biti gumb za razširitev skritega seznama');
 assert.doesNotMatch(page, /<details class="sourcedetails" id="sourceDetails"\s+open/, 'Seznam povezanih virov ne sme biti privzeto odprt');
@@ -177,7 +176,9 @@ assert.doesNotMatch(plannedBlock,/\{ name: 'LinkedIn Jobs'/,'LinkedIn iz javnega
 assert.match(collectorSource,/id: 'linkedin', name: LINKEDIN_SOURCE/,'Povezan LinkedIn mora biti razviden med viri');
 assert.doesNotMatch(page, /Ob odprtju preberemo zadnji objavljeni posnetek/, 'Podvojeno pojasnilo pod tabelo je odvečno');
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
-assert.match(workflow, /cron: '17 5 \* \* \*'/, 'Samodejno osveževanje mora teči enkrat dnevno');
+assert.doesNotMatch(workflow, /\bschedule:\s*\n|\bcron:/, 'Samodejni celotni zajem se mora med dodajanjem virov ustaviti');
+assert.match(workflow, /default: ui/, 'Ročni zagon naj bo privzeto brez obiska portalov');
+assert.match(workflow, /inputs\.mode == 'full'/, 'Ročni celotni zajem mora ostati na voljo po izrecni izbiri');
 assert.match(workflow, /inputs\.mode == 'incremental'/, 'Vključiti moramo ciljni uvoz samo novega vira');
 assert.match(workflow, /\[import:krka\]/, 'Nova Krka mora imeti ločen ciljni uvoz');
 assert.ok(!plannedBlock.includes("name: 'Krka'"),'Povezana Krka se odstrani iz kataloga nepovezanih');
