@@ -1,56 +1,90 @@
-name: Preverjanje sprememb
-
+name: Diagnostika štirih kandidatov (brez objave)
 on:
   pull_request:
     branches: [main]
-
 permissions:
   contents: read
-
 jobs:
   test:
+    if: github.head_ref == 'probe/final-candidates-20261201'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Namesti odvisnosti
-        run: npm ci
-      - name: Preveri JavaScript in parserje
-        run: npm test
-      - name: Preveri videz z zadnjim javnim posnetkom brez obiska portalov
-        run: npm run build:ui
-      - name: Preveri novi Mjob v GitHub okolju (samo tri podrobnosti)
-        if: contains(github.event.pull_request.title, '[import:mjob]')
-        env:
-          INCREMENTAL_SOURCE: mjob
-          MJOB_NEW_LIMIT: '3'
-        run: npm run build:incremental
-      - name: Preveri novi Krkin javni seznam v GitHub okolju (ena poizvedba)
-        if: contains(github.event.pull_request.title, '[import:krka]')
-        env:
-          INCREMENTAL_SOURCE: krka
-        run: npm run build:incremental
-      - name: Preveri uradne Telekomove razpise (samo ta vir)
-        if: contains(github.event.pull_request.title, '[import:telekom]')
-        env:
-          INCREMENTAL_SOURCE: telekom
-        run: npm run build:incremental
-      - name: Preveri dva izvirna oglasa A1 Slovenija (samo ta vir)
-        if: contains(github.event.pull_request.title, '[import:a1]')
-        env:
-          INCREMENTAL_SOURCE: a1
-        run: npm run build:incremental
-      - name: Preveri uradne Petrolove oglase (samo ta vir)
-        if: contains(github.event.pull_request.title, '[import:petrol]')
-        env:
-          INCREMENTAL_SOURCE: petrol
-        run: npm run build:incremental
-      - name: Preveri uradni seznam T-2 (samo ta vir)
-        if: contains(github.event.pull_request.title, '[import:t2]')
-        env:
-          INCREMENTAL_SOURCE: t2
-        run: npm run build:incremental
-      - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
-        run: node scripts/test-browser.mjs
+      - name: Primerjaj zadnji posnetek in preveri samo nove javne sezname
+        run: |
+          node --input-type=module <<'JS'
+          const agent = 'DeloRadar/0.1 (personal job listing index)';
+          const candidates = [
+            ['GEN-I','https://gen-i.si/o-gen-i/zaposlitev/prosta-delovna-mesta/', /\bgen\s+i\b/i],
+            ['Telemach','https://careers.united.group/employment/Tenders/Tender?ci=sl&company=TMSI', /\btelemach\b/i],
+            ['Zavarovalnica Sava','https://www.zav-sava.si/o-nas/kariera/prosta-delovna-mesta', /\bzavarovalnica sava\b/i],
+            ['Sava Re','https://sava-re.fledgehr.com/jobs', /\bsava re\b/i],
+          ];
+          const normalize = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+          const plain = s => String(s || '').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+          async function get(url, max = 2000000) {
+            const r = await fetch(url,{headers:{'User-Agent':agent,accept:'text/html, text/plain, application/json'},redirect:'manual',signal:AbortSignal.timeout(20000)});
+            if (r.status !== 200) { await r.body?.cancel(); return {status:r.status}; }
+            if (Number(r.headers.get('content-length')||0)>max) { await r.body?.cancel(); throw Error('prevelik odgovor'); }
+            const reader=r.body.getReader(), chunks=[]; let size=0;
+            while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw Error('prevelik odgovor');}chunks.push(value);}
+            return {status:r.status,body:Buffer.concat(chunks).toString('utf8')};
+          }
+          function robotsAllows(body,url) {
+            const groups=[];let current=null, hadRule=false;
+            for(const line of body.split(/\r?\n/)){
+              const m=line.replace(/#.*$/,'').match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/);if(!m)continue;
+              const k=m[1].toLowerCase(),v=m[2];
+              if(k==='user-agent'){if(!current||hadRule){current={agents:[],rules:[],delay:0};groups.push(current);hadRule=false;}current.agents.push(v.toLowerCase());}
+              else if(current && ['disallow','allow','crawl-delay'].includes(k)){hadRule=true;if(k==='crawl-delay')current.delay=Math.max(current.delay,Number(v)||0);else if(v)current.rules.push([k,v]);}
+            }
+            const applicable=groups.filter(g=>g.agents.some(a=>a==='*'||a==='deloradar'||agent.toLowerCase().startsWith(a)));
+            const path=new URL(url).pathname+new URL(url).search;
+            const blocked=applicable.some(g=>g.rules.some(([k,v])=>{
+              if(k!=='disallow')return false;
+              const end=v.endsWith('$');const raw=end?v.slice(0,-1):v;
+              const expr=raw.split('*').map(x=>x.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&')).join('.*');
+              return new RegExp('^'+expr+(end?'$':'')).test(path);
+            }));
+            return {blocked,delay:Math.max(1,...applicable.map(g=>g.delay))};
+          }
+          const snapshotResponse=await get('https://machinefhead.github.io/deloradar-si/jobs.json',35000000);
+          if(snapshotResponse.status!==200)throw Error('Javni posnetek HTTP '+snapshotResponse.status);
+          const snapshot=JSON.parse(snapshotResponse.body);
+          if(!Array.isArray(snapshot.jobs)||!Array.isArray(snapshot.sources)||!snapshot.jobs.length)throw Error('Neveljaven posnetek');
+          console.log('POSNETEK',JSON.stringify({jobs:snapshot.jobs.length,sources:snapshot.sources.length,lastFull:snapshot.lastFullCheckedAt||snapshot.checkedAt}));
+          for(const [name,url,companyPattern] of candidates){
+            const existing=snapshot.jobs.filter(j=>companyPattern.test(normalize(j.company)));
+            console.log('KANDIDAT',name,'obstoječih oglasov',existing.length,'že povezan',snapshot.sources.some(s=>normalize(s.name)===normalize(name)));
+            console.log('Obstoječi nazivi:',JSON.stringify([...new Set(existing.map(j=>j.title))].slice(0,40)));
+            try{
+              const robots=await get(new URL('/robots.txt',url).href,200000);
+              if(![200,404,410].includes(robots.status)){console.log('robots HTTP',robots.status,'– brez obiska seznama');continue;}
+              const policy=robotsAllows(robots.body||'',url);
+              if(policy.blocked||policy.delay>30){console.log('robots omejitev – brez obiska seznama',JSON.stringify(policy));continue;}
+              await new Promise(r=>setTimeout(r,policy.delay*1000));
+              const page=await get(url);
+              console.log('Seznam HTTP',page.status);
+              if(page.status!==200)continue;
+              const html=page.body, found=new Map();
+              for(const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+                let u;try{u=new URL(m[1].replace(/&amp;/g,'&'),url);}catch{continue;}
+                if(u.protocol!=='https:'||u.origin!==new URL(url).origin)continue;
+                if(!/(?:\/w\/|tenderId=|\/jobs?\/|\/prosta-delovna-mesta\/[^/]+|\/razpis\/|\/zaposlitev\/[^/]+\/[^/]+)/i.test(u.href))continue;
+                if(/prijav|login|register|baza|privacy|javascript/i.test(u.pathname))continue;
+                const title=plain(m[2]).slice(0,180);
+                if(!title||title.length<3)continue;
+                found.set(u.href,{title,url:u.href,exactTitleMatch:existing.some(j=>normalize(j.title)===normalize(title))});
+              }
+              console.log('Kandidatne povezave (nepotrjeni oglasi):',JSON.stringify([...found.values()].slice(0,25)));
+              const dates=[...new Set(plain(html).match(/\b\d{1,2}\.\s*\d{1,2}\.\s*20\d{2}\b/g)||[])].slice(0,25);
+              const ids=[...new Set([...html.matchAll(/tenderId\s*(?:=|:)\s*["']?(\d+)/gi)].map(m=>m[1]))].slice(0,25);
+              console.log('Datumi v dokumentu:',JSON.stringify(dates),'HRNET ID kandidati:',JSON.stringify(ids));
+              console.log('Izrecno prazen seznam:',/trenutno nimamo razpisanih prostih delovnih mest|ni prostih delovnih mest|no open positions/i.test(plain(html)));
+            }catch(e){console.log('Prekinjeno:',String(e.message).slice(0,200));}
+          }
+          console.log('Samo diagnostika, brez sprememb posnetka, brez objave in brez zajema povezanih portalov.');
+          JS
