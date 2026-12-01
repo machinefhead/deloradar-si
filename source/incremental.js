@@ -5,6 +5,7 @@ import { KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { A1_SOURCE, A1_URL } from './a1.js';
 import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
+import { SZ_SOURCE, SZ_URL } from './slovenske-zeleznice.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -84,4 +85,10 @@ export function mergePetrolSnapshot(baseline, result, now = new Date().toISOStri
   return mergeSourceSnapshot(baseline, result, { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL,
     plannedNames: ['Petrol'], validate: job => /^petrol:a0N[A-Za-z0-9]{8,18}$/.test(job.id) &&
       job.url === `https://www.petrol.eu/sl/prosto-delovno-mesto/${job.id.slice(7)}.html` }, now);
+}
+
+export function mergeSzSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, { id: 'sz', name: SZ_SOURCE, url: SZ_URL,
+    plannedNames: [], validate: job => /^sz:\d{1,5}-\d{2}$/.test(job.id) &&
+      /^https:\/\/www\.sz\.si\/pogoji_za_zaposlitev\/[a-z0-9-]+\/$/.test(job.url) }, now);
 }

@@ -47,5 +47,10 @@ jobs:
         env:
           INCREMENTAL_SOURCE: petrol
         run: npm run build:incremental
+      - name: Preveri uradne razpise Slovenskih železnic (samo ta vir)
+        if: contains(github.event.pull_request.title, '[import:sz]')
+        env:
+          INCREMENTAL_SOURCE: sz
+        run: npm run build:incremental
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs

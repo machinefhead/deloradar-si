@@ -24,6 +24,7 @@ import { getKrka, KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { getTelekom, TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { getA1, A1_SOURCE, A1_URL } from './a1.js';
 import { getPetrol, PETROL_SOURCE, PETROL_URL } from './petrol.js';
+import { getSlovenskeZeleznice, SZ_SOURCE, SZ_URL } from './slovenske-zeleznice.js';
 import { markLikelyDuplicates } from './duplicates.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
@@ -72,6 +73,7 @@ const SOURCES = [
   { id: 'telekom', name: TELEKOM_SOURCE, url: TELEKOM_URL },
   { id: 'a1', name: A1_SOURCE, url: A1_URL },
   { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL },
+  { id: 'sz', name: SZ_SOURCE, url: SZ_URL },
   { id: 'linkedin', name: LINKEDIN_SOURCE, url: 'https://www.linkedin.com/jobs/' },
   ...EMPLOYER_MIRRORS.map(item => ({ id: 'mirror_' + item.id, name: item.name, url: item.url })),
   { id: 'recruitee_merkur', name: 'Merkur zavarovalnica', url: 'https://merkurzavarovalnica.recruitee.com/' },
@@ -778,6 +780,7 @@ async function collect() {
   getTelekom().then(result => { telekomResult = result; return result.jobs; }),
   getA1().then(result => { a1Result = result; return result.jobs; }),
   getPetrol().then(result => result.jobs),
+  getSlovenskeZeleznice().then(result => result.jobs),
   previousSnapshot().then(async snapshot => {
     linkedinResult = await getLinkedinViaDelovnaMesta({
       previous: snapshot.jobs || [],

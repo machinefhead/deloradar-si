@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot } from '../source/incremental.js';
+import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeSzSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
 import { A1_SOURCE, A1_URL } from '../source/a1.js';
 import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
+import { SZ_SOURCE, SZ_URL } from '../source/slovenske-zeleznice.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -96,5 +97,17 @@ assert.equal(petrolMerged.lastFullCheckedAt, previous.checkedAt);
 assert.deepEqual(petrolMerged.lastUpdatedSources, ['petrol']);
 assert.deepEqual(petrolMerged.jobs.slice(0, -1), a1Merged.jobs);
 assert.throws(() => mergePetrolSnapshot(petrolBase, { jobs: [{ ...petrolJob, url: 'http://www.petrol.eu/' }],
+  progress: { checked: 1, total: 1 } }), /neveljaven/);
+const szJob = { id: 'sz:216-26', source: SZ_SOURCE, company: 'SŽ-Infrastruktura, d.o.o.',
+  title: 'Nadzornik III', location: 'Pivka', description: 'Vzdrževanje elektroenergetskih naprav',
+  deadline: '2026-12-04', url: 'https://www.sz.si/pogoji_za_zaposlitev/nadzornik-iii-v-infrastrukturi-m-z/' };
+const szMerged = mergeSzSnapshot(petrolMerged, { jobs: [szJob],
+  progress: { checked: 1, total: 1, pending: false } }, '2026-12-01T10:00:00Z');
+assert.equal(szMerged.jobs.length, 7);
+assert.equal(szMerged.sources.find(s => s.id === 'sz').url, SZ_URL);
+assert.deepEqual(szMerged.lastUpdatedSources, ['sz']);
+assert.equal(szMerged.lastFullCheckedAt, previous.checkedAt);
+assert.deepEqual(szMerged.jobs.slice(0, -1), petrolMerged.jobs);
+assert.throws(() => mergeSzSnapshot(petrolMerged, { jobs: [{ ...szJob, url: 'http://www.sz.si/' }],
   progress: { checked: 1, total: 1 } }), /neveljaven/);
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
