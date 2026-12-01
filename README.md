@@ -148,9 +148,9 @@ Podobno sta na voljo `--sources=eures` in `--sources=careerjet`. Ločeni `.githu
 
 ## GitHub Actions in objava
 
-**Samodejni dnevni polni zajem je začasno ustavljen**, dokler dodajamo in preverjamo nove vire. Tako ne obremenjujemo vseh že povezanih portalov vsak dan. Zadnji uspešni celotni posnetek ostane objavljen. Celotni zajem je še vedno na voljo **izključno z ročno izbiro `workflow_dispatch` → `full`**; pred objavo z `DELORADAR_REQUIRE_ALL_SOURCES=1` preveri, da so vsi povezani viri uspešno zajeti. Ob napaki prejšnja javna različica ostane objavljena.
+**Samodejni dnevni polni zajem je začasno ustavljen**, dokler dodajamo in preverjamo nove vire. Tako ne obremenjujemo vseh že povezanih portalov vsak dan. Zadnji uspešni celotni posnetek ostane objavljen. Celotni zajem je na voljo **izključno z izrecnim ukazom `workflow_dispatch` → `full` ali oznako `[capture:full]` v novem commitu na `main`**; pred objavo z `DELORADAR_REQUIRE_ALL_SOURCES=1` preveri, da so vsi povezani viri uspešno zajeti. Ob napaki prejšnja javna različica ostane objavljena.
 
-Na običajnem `push` v `main` se objavi **samo spremenjeni videz** z nespremenjenim zadnjim javnim `jobs.json`: to pomeni **nič zahtevkov zaposlitvenim portalom**. Izrecno označeni commiti `[import:mjob]`, `[import:krka]`, `[import:telekom]`, `[import:a1]`, `[import:petrol]` ali `[import:t2]` izvedejo ciljni zajem samo označenega vira; vsi ostali ostanejo nedotaknjeni. Ročni `workflow_dispatch` ima zaradi previdnosti privzeto izbran `ui` in ponuja tri načine:
+Na običajnem `push` v `main` brez izrecne oznake zajema se objavi **samo spremenjeni videz** z nespremenjenim zadnjim javnim `jobs.json`: to pomeni **nič zahtevkov zaposlitvenim portalom**. Izrecno označeni commiti `[import:mjob]`, `[import:krka]`, `[import:telekom]`, `[import:a1]`, `[import:petrol]` ali `[import:t2]` izvedejo ciljni zajem samo označenega vira; vsi ostali ostanejo nedotaknjeni. Ročni `workflow_dispatch` ima zaradi previdnosti privzeto izbran `ui` in ponuja tri načine:
 
 - `ui`: enako, samo videz, brez obiskov portalov.
 - `incremental`, `source_id=mjob`, `mjob_limit=12`: prenese zadnji javni posnetek in uradni Mjob sitemap, nato zaporedno preveri največ 12 Mjob podrobnosti.
