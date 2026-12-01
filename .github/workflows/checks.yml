@@ -18,8 +18,8 @@ jobs:
           node --input-type=module <<'JS'
           const agent = 'DeloRadar/0.1 (personal job listing index)';
           const candidates = [
-            ['GEN-I','https://gen-i.si/o-gen-i/zaposlitev/prosta-delovna-mesta/', /\bgen\s+i\b/i],
-            ['Zavarovalnica Sava','https://www.zav-sava.si/o-nas/kariera/prosta-delovna-mesta', /\bzavarovalnica sava\b/i],
+            ['GEN-I','https://gen-i.si/scripts/jobs.js?v=CcbIkOoN8gnY7MqaQ5m4W3CuU_L3gbFt8jvg3KB8nmk', /\bgen\s+i\b/i],
+            ['Zavarovalnica Sava','https://zav-sava.fledgehr.com/Recruitment/jobs/4476', /\bzavarovalnica sava\b/i],
           ];
           const normalize = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
           const plain = s => String(s || '').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
@@ -68,6 +68,18 @@ jobs:
               console.log('Seznam HTTP',page.status);
               if(page.status!==200)continue;
               const html=page.body, found=new Map();
+              if(name==='GEN-I'){
+                const hints=[];
+                for(const m of html.matchAll(/(?:url\s*:|fetch\s*\(|\$\.(?:get|post)\s*\(|(?:const|let|var)\s+[\w]*(?:[Uu]rl|[Ee]ndpoint)\s*=)\s*['"]([^'"\r\n]{1,250})['"]/g)){
+                  if(!/token|secret|password|auth|key=|login|apply|prijav/i.test(m[1]))hints.push(m[1]);
+                }
+                console.log('GEN-I javne poti v jobs.js:',JSON.stringify([...new Set(hints)].slice(0,20)));
+                console.log('GEN-I struktura JS:',JSON.stringify(html.split(/\r?\n/).filter(l=>/ajax|fetch\(|\.get\(|\.post\(|url:|method:|type:\s*['"](?:GET|POST)/i.test(l)&&!/secret|token|password|authorization|apikey|cookie/i.test(l)).map(l=>l.trim().slice(0,250)).slice(0,20)));
+                continue;
+              }
+              console.log('Sava naslov:',plain(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]).slice(0,250));
+              console.log('Sava h1-h4:',JSON.stringify([...html.matchAll(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/gi)].map(m=>plain(m[1]).slice(0,180)).slice(0,15)));
+              console.log('Sava JobPosting:',/JobPosting/.test(html),'besedilo dolžina:',plain(html).length);
               for(const m of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
                 let u;try{u=new URL(m[1].replace(/&amp;/g,'&'),url);}catch{continue;}
                 if(u.protocol!=='https:'||!(u.origin===new URL(url).origin||u.origin==='https://zav-sava.fledgehr.com'))continue;
