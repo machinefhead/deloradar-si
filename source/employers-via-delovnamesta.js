@@ -139,8 +139,10 @@ export async function getEmployerViaDelovnaMesta(config, { previous = [], fetchT
       console.warn(`${config.name}: podrobnosti niso dosegljive: ${String(error?.message || error)}`);
     }
   }
+  // Dva javna kandidata sta lahko oba legitimno izločena (potekli/tuji).
+  // Prazen rezultat brez HTTP ali parserjevih napak je veljaven, ne izpad vira.
   if (failures > Math.max(2, Math.floor(listing.length * 0.15)) ||
-      (listing.length && !refreshed.length)) {
+      (listing.length && !refreshed.length && failures > 0)) {
     throw Error(`${config.name}: nepopoln javni HTTP zajem (${failures}/${listing.length})`);
   }
   const unique = [...new Map(refreshed.map(job => [job.id, job])).values()];
