@@ -180,6 +180,7 @@ const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.m
 assert.doesNotMatch(workflow, /\bschedule:\s*\n|\bcron:/, 'Samodejni celotni zajem se mora med dodajanjem virov ustaviti');
 assert.match(workflow, /default: ui/, 'Ročni zagon naj bo privzeto brez obiska portalov');
 assert.match(workflow, /inputs\.mode == 'full'/, 'Ročni celotni zajem mora ostati na voljo po izrecni izbiri');
+assert.equal((workflow.match(/\[capture:full\]/g) || []).length, 3, 'Izrecni marker mora izbrati samo celotni zajem, ne videza ali ciljnega zajema');
 assert.match(workflow, /inputs\.mode == 'incremental'/, 'Vključiti moramo ciljni uvoz samo novega vira');
 assert.match(workflow, /\[import:krka\]/, 'Nova Krka mora imeti ločen ciljni uvoz');
 assert.ok(!plannedBlock.includes("name: 'Krka'"),'Povezana Krka se odstrani iz kataloga nepovezanih');
