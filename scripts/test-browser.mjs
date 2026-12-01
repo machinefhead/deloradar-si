@@ -34,8 +34,11 @@ try {
     await page.goto('http://127.0.0.1:' + server.address().port, { waitUntil: 'domcontentloaded' });
     await page.locator('button.jobtitle').first().waitFor({ timeout: 20000 });
     assert.equal(downloads.length, 0, 'JSON se ne sme prenesti samodejno ob odprtju strani');
-    assert.ok(await page.locator('#planned .sourcecard').count() >= 5,
-      'Na dnu morajo ostati samo smiselni kandidati za naslednji uvoz');
+    const linkedNames = new Set(snapshot.sources.map(source => source.name));
+    const expectedPending = (snapshot.planned || []).filter(source =>
+      source.name !== 'Careerjet' && !linkedNames.has(source.name)).length;
+    assert.equal(await page.locator('#planned .sourcecard').count(), expectedPending,
+      'Na dnu mora biti natanko toliko nepovezanih kandidatov, kot jih še ostane');
     assert.equal(await page.locator('#sourceDetails').evaluate(element => element.open), false,
       'Seznam povezanih virov mora biti na telefonu in računalniku privzeto zaprt');
     assert.equal(await page.locator('#sourceStatus').isVisible(), false,
