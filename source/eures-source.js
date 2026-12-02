@@ -75,10 +75,12 @@ export function excludeExistingEures(jobs, existingJobs = []) {
 // oglasi v zadnjem posnetku. Že preverjenemu oglasu ne zahtevamo podrobnosti
 // znova, dokler je v aktualnem iskalnem seznamu in mlajši od 14 dni.
 export function planEuresDetails(hits, previousJobs = [], maxDetails = 50,
-  now = Date.now(), maxAgeMs = 14 * 86400_000) {
+  now = Date.now(), maxAgeMs = 14 * 86400_000, previousCheckedAt = {}) {
   if (!Array.isArray(hits) || !Array.isArray(previousJobs) ||
       !Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 4000 ||
-      !Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0) {
+      !Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0 ||
+      !previousCheckedAt || typeof previousCheckedAt !== 'object' ||
+      Array.isArray(previousCheckedAt)) {
     throw Error('EURES: neveljaven načrt postopnega zajema');
   }
   const known = new Map(previousJobs.filter(job =>
@@ -87,6 +89,10 @@ export function planEuresDetails(hits, previousJobs = [], maxDetails = 50,
   const validHits = [...new Map(hits.filter(hit => hit?.id &&
     euresSourceHint(hit.id) !== '14').map(hit => [hit.id, hit])).values()];
   const fresh = [], dueRefresh = [], reused = [];
+  let suppressedRecentlyChecked = 0;
+  // Podrobnost, ki je že bila prebrana, a se ni objavila (npr. dvojnik
+  // MojeDelo ali neustrezen kraj), ne sme vsakič porabiti nove kvote.
+  const checkedTtlMs = 7 * 86400_000;
   for (const hit of validHits) {
     const prior = known.get(hit.id);
     const checkedAt = Date.parse(prior?.euresFetchedAt || '');
@@ -94,7 +100,12 @@ export function planEuresDetails(hits, previousJobs = [], maxDetails = 50,
     const validDeadline = !prior?.deadline ||
       (Number.isFinite(Date.parse(prior.deadline + 'T23:59:59Z')) &&
        Date.parse(prior.deadline + 'T23:59:59Z') >= now);
-    if (!prior) fresh.push(hit);
+    if (!prior) {
+      const verifiedAt = Date.parse(previousCheckedAt[hit.id] || '');
+      if (Number.isFinite(verifiedAt) && now >= verifiedAt &&
+          now - verifiedAt < checkedTtlMs) suppressedRecentlyChecked++;
+      else fresh.push(hit);
+    }
     else if (!validDeadline) continue;
     else if (Number.isFinite(checkedAt) && age >= 0 && age < maxAgeMs &&
       prior.url === 'https://europa.eu/eures/portal/jv-se/jv-details/' +
@@ -110,7 +121,8 @@ export function planEuresDetails(hits, previousJobs = [], maxDetails = 50,
     stats: { available: validHits.length, freshCandidates: fresh.length,
       dueRefresh: dueRefresh.length, reused: reused.length,
       selectedFresh: Math.min(fresh.length, maxDetails - refreshBudget),
-      selectedRefresh: Math.min(dueRefresh.length, refreshBudget) } };
+      selectedRefresh: Math.min(dueRefresh.length, refreshBudget),
+      suppressedRecentlyChecked } };
 }
 
 // GitHub Actions teče dvakrat dnevno. EURES-ova celotna poizvedba je dražja,
@@ -136,13 +148,14 @@ export function reuseRecentEuresJobs(previousJobs, now = Date.now(), maxAgeMs = 
 export async function fetchEuresAdditional(options = {}) {
   const { fetchImpl = fetch, pages = 1, startPage = 1, pageSize = 50,
     maxDetails = 50, concurrency = 2, searchConcurrency = 4, pauseMs = 200,
-    existingJobs = [], now = Date.now() } = options;
+    existingJobs = [], previousCheckedAt = {}, now = Date.now() } = options;
   if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs].every(Number.isInteger) ||
     pages < 1 || pages > 65 || startPage < 1 || startPage > 65 || startPage + pages - 1 > 65 ||
     pageSize < 1 || pageSize > 50 || maxDetails < 0 || maxDetails > 4000 ||
     concurrency < 1 || concurrency > 3 || searchConcurrency < 1 || searchConcurrency > 6 ||
     pauseMs < 0 || pauseMs > 10000 || !Array.isArray(existingJobs) ||
-    !Number.isFinite(now)) {
+    !Number.isFinite(now) || !previousCheckedAt ||
+    typeof previousCheckedAt !== 'object' || Array.isArray(previousCheckedAt)) {
     throw Error('EURES: neveljavne meje poizvedb');
   }
   const searchHits = [];
@@ -164,28 +177,50 @@ export async function fetchEuresAdditional(options = {}) {
   }
   // Najprej še neobdelani oglasi, nato omejene osvežitve starejših.
   // Upoštevamo samo kandidate v svežem iskalnem seznamu in ne ZRSZ-hintov.
-  const plan = planEuresDetails(searchHits, existingJobs, maxDetails, now);
+  const plan = planEuresDetails(searchHits, existingJobs, maxDetails, now,
+    14 * 86400_000, previousCheckedAt);
   const candidates = plan.selected;
   const searchDurationMs = Date.now() - startedAt;
   const jobs = [], errors = [];
-  let next = 0, skippedZrsz = 0, skippedLocation = 0;
+  const checkedTtlMs = 7 * 86400_000;
+  const activeIds = new Set(searchHits.filter(hit => hit?.id &&
+    euresSourceHint(hit.id) !== '14').map(hit => hit.id));
+  const checkedAt = Object.fromEntries(Object.entries(previousCheckedAt).filter(([id, value]) => {
+    const parsed = Date.parse(value);
+    return activeIds.has(id) && Number.isFinite(parsed) && parsed <= now &&
+      now - parsed < checkedTtlMs;
+  }));
+  let next = 0, skippedZrsz = 0, skippedLocation = 0, blocked = false;
   async function worker() {
-    while (next < candidates.length) {
+    while (next < candidates.length && !blocked) {
       const hit = candidates[next++];
       try {
         const detail = await json(await fetchImpl(BASE + '/jv/id/' + encodeURIComponent(hit.id) + '?requestLang=sl', {
           headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000),
         }), 500_000);
         if (detail.id !== hit.id) throw Error('EURES: neujemajoč ID');
+        // Preverjeni ID zabeležimo tudi, če je oglas pozneje izločen kot
+        // ZRSZ, brez slovenske lokacije ali podvojitev drugega portala.
+        checkedAt[hit.id] = new Date(now).toISOString();
         if (detail.source === 'ZRSZ') { skippedZrsz++; continue; }
         const job = normalizeEuresJob(hit, detail);
         if (job) jobs.push(job);
         else skippedLocation++;
-      } catch (error) { errors.push({ id: hit.id, reason: String(error.message).slice(0, 100) }); }
+      } catch (error) {
+        const reason = String(error.message || error).slice(0, 100);
+        errors.push({ id: hit.id, reason });
+        if (/\b(?:401|403|429|451)\b|too many requests|access denied/i.test(reason))
+          blocked = true;
+      }
       finally { if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs)); }
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, candidates.length) }, worker));
+  // Na zavrnitvah ali očitno nepopolnih podrobnostih ohranimo predhodni
+  // posnetek vira, ne objavimo napačno skrajšanega seznama.
+  if (blocked || (candidates.length >= 10 && errors.length > Math.max(3, Math.floor(candidates.length / 5))))
+    throw Error('EURES: nepopoln zajem podrobnosti; ' + errors.length +
+      '/' + candidates.length + ' napak' + (blocked ? ' (omejitev dostopa)' : ''));
   const fetchedAt = new Date(now).toISOString();
   const candidatesWithTime = jobs.map(job => ({ ...job, euresFetchedAt: fetchedAt }));
   // Obstoječi EURES se ne smejo izločiti kot dvojniki samih sebe.
@@ -194,11 +229,13 @@ export async function fetchEuresAdditional(options = {}) {
   return { jobs: unique, stats: { totalReported, searchHits: searchHits.length,
     searchDurationMs, detailsDurationMs: Date.now() - startedAt - searchDurationMs,
     candidates: candidates.length, candidatesAvailable: plan.stats.available,
-    reusedFromSearch: plan.stats.reused, newlySelected: plan.stats.selectedFresh,
+    reusedFromSearch: plan.stats.reused,
+    skippedPreviouslyChecked: plan.stats.suppressedRecentlyChecked,
+    newlySelected: plan.stats.selectedFresh,
     refreshSelected: plan.stats.selectedRefresh, freshPending: Math.max(0,
       plan.stats.freshCandidates - plan.stats.selectedFresh),
     skippedZrsz, skippedLocation, duplicates: overlaps.length, unique: unique.length,
     cityConfirmed: unique.filter(x => x.locationConfidence === 'city-confirmed').length,
     countryOnly: unique.filter(x => x.locationConfidence === 'country-only').length,
-    failures: errors.length, startPage, pages }, errors };
+    failures: errors.length, startPage, pages }, errors, checkedAt };
 }

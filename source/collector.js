@@ -836,7 +836,7 @@ async function collect() {
     console.log('DeloRadar: Careerjet JSON ' + result.jobs.length + ' oglasov, ' + result.stats.detailsRequested + ' dodatnih HTTP opisov.');
     return result.jobs;
   });
-  let euresSearchAt = '';
+  let euresSearchAt = '', euresCheckedAt = null;
   if (EURES_HTTP_ENABLED) collectors.push(async () => {
     const recent = reuseRecentEuresJobs(baseline.jobs || [], Date.now(),
       20 * 3600000, baseline.discovery?.euresSearchAt || '');
@@ -845,12 +845,14 @@ async function collect() {
       return recent;
     }
     const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100,
-      existingJobs: baseline.jobs || [] });
+      existingJobs: baseline.jobs || [],
+      previousCheckedAt: baseline.discovery?.euresCheckedAt || {} });
     console.log('DeloRadar: EURES HTTP ' + result.stats.searchHits + ' zadetkov, ' + result.stats.unique +
       ' dodatnih, ' + result.stats.cityConfirmed + ' s krajem, ' + result.stats.countryOnly + ' brez kraja, ' +
       result.stats.failures + ' napak; iskanje ' + Math.round(result.stats.searchDurationMs / 1000) +
       ' s, podrobnosti ' + Math.round(result.stats.detailsDurationMs / 1000) + ' s.');
     euresSearchAt = new Date().toISOString();
+    euresCheckedAt = result.checkedAt;
     return result.jobs;
   });
   const results = await collectWithRetry(SOURCES, collectors);
@@ -877,6 +879,8 @@ async function collect() {
       mjob: live('mjob') && mjobResult ? mjobResult.state : baseline.discovery?.mjob || {},
       euresSearchAt: live('eures') && euresSearchAt ?
         euresSearchAt : baseline.discovery?.euresSearchAt || '',
+      euresCheckedAt: live('eures') && euresCheckedAt ?
+        euresCheckedAt : baseline.discovery?.euresCheckedAt || {},
     } };
   console.log('DeloRadar: povzetek ' + JSON.stringify(merged.captureSummary));
   console.log('DeloRadar: neuspešni viri ' + JSON.stringify(merged.sources.filter(s => s.status !== 'live').map(s => ({
