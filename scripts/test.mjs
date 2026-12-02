@@ -6,6 +6,10 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
   assert.doesNotMatch(source, /playwright-core|chromium\.launch|\.goto\(|dispatchEvent\('click'/,
     `${file}: zajem oglasov ne sme več odpirati brskalnika ali klikati kartic`);
 }
+// Prepreči dvojni zajem, če commit vsebuje oznaki za različna načina.
+const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
+  'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 import { page } from '../source/page.js';
 import { planAdeccoIncremental } from '../source/collector.js';
 import { markLikelyDuplicates } from '../source/duplicates.js';
