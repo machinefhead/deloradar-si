@@ -477,7 +477,7 @@ multiContext.clearMultiSearch({querySelector:()=>mockSearch,querySelectorAll:()=
 assert.equal(mockSearch.value,'', 'Iskanje v filtru se mora počistiti');
 assert.ok(mockRows.every(row=>row.hidden===false), 'Po izbrisu iskalnega niza se morajo vrniti vse možnosti');
 
-const { parseGovListings, parseAtamaListings, parseOptiusFeed, parseTrenkwalderListings, parseAgadoListings, parseAdeccoSitemap, parseAdeccoJobPreview, parseRekruterFeed, parseNoveSitemap, parseNoveJob, parseLidlSitemap, parseLidlJob, parseKolektorListings, parseMojeDeloConfig, parseMojeDeloJobs, parseZaposlitevInfoListings, zaposlitevInfoTotalPages, parseMercatorListings, parseIscideloListings, iscideloPages } = await import('../source/collector.js');
+const { parseGovListings, parseAtamaListings, parseOptiusFeed, parseTrenkwalderListings, parseAgadoListings, getAgado, parseAdeccoSitemap, parseAdeccoJobPreview, parseRekruterFeed, parseNoveSitemap, parseNoveJob, parseLidlSitemap, parseLidlJob, parseKolektorListings, parseMojeDeloConfig, parseMojeDeloJobs, parseZaposlitevInfoListings, zaposlitevInfoTotalPages, parseMercatorListings, parseIscideloListings, iscideloPages } = await import('../source/collector.js');
 const { parseZrszJson } = await import('../source/zrsz.js');
 const { parseDmListings, parseNovaPriloznostSitemap, parseNovaPriloznostJob } = await import('../source/next-sources.js');
 const { parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, reuseJobDetails, enrichJobsProgressively } = await import('../source/job-enrichment.js');
@@ -625,6 +625,45 @@ assert.equal(agado[0].location, 'Maribor');
 assert.equal(agado[0].date, '2026-11-17');
 assert.equal(agado[0].jobCategory, 'ELEKTROTEHNIKA');
 assert.equal(agado[0].url, 'https://www.agado.si/iskalci/69/vsa-prosta-delovna-mesta/j123/oglas-123');
+
+// Agado: ohranimo najmanj zahtevkov. Pri delujočem prvem seznamu je en GET,
+// ob začasnem HTTP 500 poskusimo drugo javno uradno pot in ne zaobidemo 403/429.
+const agadoPrimary = 'https://www.agado.si/iskalci/69/prosta-delovna-mesta';
+const agadoFallback = 'https://www.agado.si/Jobs/HomeSearch';
+const agadoHtml = agadoCard('253174', 'Komisionar (m/ž)', 'Ljubljana<br>(Osrednjeslovenska)',
+  '09.11.26');
+const goodCalls = [];
+const goodAgado = await getAgado({ pauseMs: 0, fetchText: async url => {
+  goodCalls.push(url); return agadoHtml;
+} });
+assert.deepEqual(goodCalls, [agadoPrimary]);
+assert.equal(goodAgado[0].id, 'agado:253174');
+const retryCalls = [];
+const fallbackAgado = await getAgado({ pauseMs: 0, fetchText: async url => {
+  retryCalls.push(url);
+  if (url === agadoPrimary) throw Error('HTTP 500: Agado');
+  return agadoHtml;
+} });
+assert.deepEqual(retryCalls, [agadoPrimary, agadoFallback]);
+assert.equal(fallbackAgado.length, 1);
+const blockedCalls = [];
+await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
+  blockedCalls.push(url);
+  throw Error('HTTP 403: Agado');
+} }), /403/);
+assert.deepEqual(blockedCalls, [agadoPrimary], 'Ob 403 nikoli ne preizkušamo drugega naslova');
+const throttledCalls = [];
+await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
+  throttledCalls.push(url); throw Error('HTTP 429');
+} }), /429/);
+assert.deepEqual(throttledCalls, [agadoPrimary]);
+const malformedCalls = [];
+await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
+  malformedCalls.push(url); return '<html>Prijavite se v bazo kandidatov</html>';
+} }), /nobena od dveh javnih povezav/);
+assert.deepEqual(malformedCalls, [agadoPrimary, agadoFallback]);
+await assert.rejects(getAgado({ pauseMs: 5001, fetchText: async () => agadoHtml }), /premor/);
+
 
 const adeccoUrl='https://www.adecco.com/sl-si/prosta-delovna-mesta/elektrikar-m-maribor/jn-112026-1190001';
 const adeccoSitemap=parseAdeccoSitemap(`<?xml version="1.0"?><urlset><url><loc>${adeccoUrl}</loc></url><url><loc>https://www.adecco.com/en-si/job-search/test/jn-112026-1190002</loc></url></urlset>`);

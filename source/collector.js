@@ -327,21 +327,38 @@ export function parseAgadoListings(html) {
   }
   return Array.from(new Map(jobs.map(j => [j.id, j])).values());
 }
-async function getAgado() {
-  const url = 'https://www.agado.si/iskalci/69/prosta-delovna-mesta';
-  let html;
-  try {
-    html = await getText(url);
-  } catch (error) {
-    // HTTP 500 je prehodna napaka izvornega strežnika. Brez obhajanja blokad
-    // ponovimo le en zahtevek; če znova odpove, objavo ustavi nadzor virov.
-    if (!/^(?:HTTP 5\d\d|.*(?:timeout|aborted|fetch failed))$/i.test(String(error?.message || error))) throw error;
-    await new Promise(resolve => setTimeout(resolve, 500));
-    html = await getText(url);
+// Agado javno objavlja oglase tudi na uradni poti /Jobs/HomeSearch.
+// Nadomestno pot uporabimo le, kadar primarna vrne HTTP 5xx/timeout ali
+// neprepoznaven seznam; nikoli za 401/403/429/451 (brez obhajanja omejitev).
+// Največ dve GET zahtevi; neuspeh ohrani oglase prek collectWithRetry.
+export async function getAgado({ fetchText = getText, pauseMs = 500 } = {}) {
+  if (!Number.isInteger(pauseMs) || pauseMs < 0 || pauseMs > 5000) {
+    throw Error('Agado: neveljaven premor');
   }
-  const jobs = parseAgadoListings(html);
-  if (!jobs.length) throw Error('Unexpected Agado listing format');
-  return jobs;
+  const primary = 'https://www.agado.si/iskalci/69/prosta-delovna-mesta';
+  const fallback = 'https://www.agado.si/Jobs/HomeSearch';
+  let primaryFailure;
+  try {
+    const jobs = parseAgadoListings(await fetchText(primary));
+    if (jobs.length) return jobs;
+    primaryFailure = new Error('Agado: primarni seznam ne vsebuje prepoznanih oglasov');
+  } catch (error) {
+    if (!/(?:^|[^\d])5\d\d(?:[^\d]|$)|timeout|aborted|fetch failed/i.test(String(error?.message || error))) {
+      throw error;
+    }
+    primaryFailure = error;
+  }
+  if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
+  try {
+    const jobs = parseAgadoListings(await fetchText(fallback));
+    if (!jobs.length) throw Error('Agado: nadomestni seznam nima prepoznanih oglasov');
+    console.log('DeloRadar: Agado ' + jobs.length +
+      ' oglasov prek druge javne uradne povezave.');
+    return jobs;
+  } catch (error) {
+    throw Error('Agado: nobena od dveh javnih povezav ni vrnila uporabnega seznama: ' +
+      String(error?.message || error).slice(0, 130), { cause: primaryFailure });
+  }
 }
 export function parseAdeccoSitemap(xmlText) {
   if (!/<urlset\b/i.test(xmlText)) throw Error('Unexpected Adecco sitemap format');
