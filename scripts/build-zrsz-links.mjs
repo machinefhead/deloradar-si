@@ -45,6 +45,7 @@ if (pending > 0) {
   console.log('ZRSZ ciljno: ' + JSON.stringify({
     pending, requested: checked.stats.attempted, confirmed: merged.stats.confirmed,
     mismatched: merged.stats.rejected, errors: checked.stats.errors,
+    urgentSelected: checked.stats.urgentSelected, regularSelected: checked.stats.regularSelected,
     totalJobs: snapshot.jobs.length, originalFullCheckedAt: snapshot.checkedAt,
   }));
 } else {
