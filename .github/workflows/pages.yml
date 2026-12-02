@@ -3,6 +3,8 @@ name: DeloRadar – osveži oglase in objavi
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 5,17 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -65,7 +67,7 @@ jobs:
           MJOB_NEW_LIMIT: ${{ github.event_name == 'push' && '12' || inputs.mjob_limit }}
         run: npm run build:incremental
       - name: Pridobi oglase in zgradi stran
-        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
+        if: github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
         env:
           ZRSZ_OFFICIAL_HTTP_ENABLED: '1'
           ZRSZ_VERIFY_NEW_LIMIT: '60'

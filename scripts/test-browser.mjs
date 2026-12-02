@@ -34,13 +34,7 @@ try {
     await page.goto('http://127.0.0.1:' + server.address().port, { waitUntil: 'domcontentloaded' });
     await page.locator('button.jobtitle').first().waitFor({ timeout: 20000 });
     assert.equal(downloads.length, 0, 'JSON se ne sme prenesti samodejno ob odprtju strani');
-    const linkedNames = new Set(snapshot.sources.map(source => source.name));
-    const excludedPending = new Set(['Careerjet', 'SPAR Slovenija', 'HOFER Slovenija',
-      'Zaposlitev.net', 'Iskra']);
-    const expectedPending = (snapshot.planned || []).filter(source =>
-      !excludedPending.has(source.name) && !linkedNames.has(source.name)).length;
-    assert.equal(await page.locator('#planned .sourcecard').count(), expectedPending,
-      'Na dnu mora biti natanko toliko nepovezanih kandidatov, kot jih še ostane');
+    assert.equal(await page.locator('#viri, #planned, footer.bottom').count(), 0, 'Odstranjena spodnji katalog in besedilo');
     assert.equal(await page.locator('#sourceDetails').evaluate(element => element.open), false,
       'Seznam povezanih virov mora biti na telefonu in računalniku privzeto zaprt');
     assert.equal(await page.locator('#sourceStatus').isVisible(), false,
@@ -49,16 +43,20 @@ try {
       'Dosegljivost mora biti vidna neposredno ob puščici znotraj panela');
     assert.equal((await page.locator('.sourcespanel .sectionlabel').innerText()).toLocaleLowerCase('sl'), 'stanje povezav',
       'Uokvirjeno stanje povezav mora ohraniti prejšnji naslov');
-    assert.equal(await page.locator('#nextUpdate').innerText(), 'Naslednji celotni zajem: po zaključku dodajanja virov',
-      'Glava ne sme napovedovati termina ustavljenega polnega zajema');
+    const expectedNext = await page.evaluate(() => {
+      const now = new Date(), next = new Date(now);
+      next.setUTCHours(5,17,0,0);
+      if(next<=now)next.setUTCHours(17,17,0,0);
+      if(next<=now){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,17,0,0)}
+      return 'Naslednji celotni zajem: ' + new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(next);
+    });
+    assert.equal(await page.locator('#nextUpdate').innerText(), expectedNext, 'Pravilni predvideni naslednji 12-urni zajem');
     const fullCapture = snapshot.captureMode === 'incremental' ? snapshot.lastFullCheckedAt : snapshot.checkedAt;
     const fullCaptureLabel = fullCapture ? new Intl.DateTimeFormat('sl-SI', {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Ljubljana',
     }).format(new Date(fullCapture)) : '—';
     assert.equal(await page.locator('#updated').innerText(), 'Zadnji celotni zajem: ' + fullCaptureLabel + (snapshot.captureSummary?.failed ? ' (' + snapshot.captureSummary.successful + '/' + snapshot.captureSummary.total + ')' : ''),
       'Ciljni zajemi ne smejo spremeniti datuma zadnjega celotnega zajema v glavi');
-    assert.equal(await page.locator('#planned .sourcecard').filter({ hasText: 'Careerjet' }).count(), 0,
-      'Careerjet kot agregator ni več kandidat za samostojen uvoz');
     const headerLayout = await page.evaluate(() => ({
       // Produkcijska stran zamenja gumb z varno povezavo na GitHub Actions.
       refresh: document.querySelector('.refreshbox .refresh').getBoundingClientRect().toJSON(),
@@ -94,8 +92,6 @@ try {
     await page.locator('#sourceInsights > summary').click();
     assert.equal(await page.locator('#sourcesToggle .combo-chevron').evaluate(element => getComputedStyle(element).transform === 'none'), false,
       'Puščica se mora ob razširitvi obrniti');
-    assert.equal(await page.locator('#planned .sourcecard').filter({ hasText: 'LinkedIn Jobs' }).count(), 0,
-      'LinkedIn se po uspešnem posrednem JSON-LD zajemu ne sme podvajati med nepovezanimi');
     assert.equal(await page.locator('#sourceStatus .sourceitem').filter({ hasText: 'LinkedIn Jobs' }).count(), 1,
       'LinkedIn mora biti med povezanimi viri in prikazati napredek HTTP pregleda');
     assert.equal(await page.locator('#sourceStatus a.name').count(), snapshot.sources.length,
@@ -103,12 +99,7 @@ try {
     await page.locator('#sourcesToggle').click();
     assert.equal(await page.locator('#sourceDetails').evaluate(element => element.open), false,
       'Seznam mora biti mogoče ponovno skriti');
-    if (snapshot.sources.some(source => source.name === 'EURES')) {
-      assert.equal(await page.locator('#planned .sourcecard').filter({ hasText: 'EURES (Slovenija)' }).count(), 0,
-        'EURES ne sme biti hkrati povezan in nepovezan');
-    }
-    assert.equal(await page.locator('#planned .sourcecard').filter({ hasText: 'Competo' }).count(), 0,
-      'Competo je povezan neposredno z JSON in ne sme ostati med nepovezanimi');
+
     if (viewport.width === 1440) {
       const target = snapshot.jobs.find(job => job.source === 'EURES' && /Chauffeur_in/.test(job.title)) || snapshot.jobs[0];
       await page.locator('#search').fill(target.title);
