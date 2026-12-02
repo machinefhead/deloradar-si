@@ -144,6 +144,34 @@ export function attachZrszOfficialVerifiedLinks(jobs, verifiedRecords) {
 // Prejšnji objavljeni podatki so predpomnilnik *preverjenih* ID-jev, ne vir za
 // ugibanje. Nove neposredne povezave dobimo samo po ujemanju registrske številke
 // v uradnem HTTP odgovoru za posamezno številčno delovno mesto.
+// Največ polovico majhne kvote namenimo potrditvam z bližnjim rokom.
+// Druga polovica ohranja napredovanje po obstoječem vrstnem redu posnetka,
+// zato oglasi s poznejšim rokom ne ostanejo trajno na čakanju.
+export function planZrszVerification(groups, maxDetails, today = new Date().toISOString().slice(0, 10)) {
+  if (!(groups instanceof Map) || !Number.isInteger(maxDetails) || maxDetails < 0 ||
+      maxDetails > 250 || !/^\d{4}-\d{2}-\d{2}$/.test(today) ||
+      !Number.isFinite(Date.parse(today + 'T00:00:00Z'))) {
+    throw Error('ZRSZ: neveljaven načrt prednostnega preverjanja');
+  }
+  const entries = [...groups.entries()];
+  const todayMs = Date.parse(today + 'T00:00:00Z');
+  const soon = entries.map(([id, jobs], index) => {
+    const dates = jobs.map(job => String(job?.deadline || '')).filter(day =>
+      /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day + 'T00:00:00Z')));
+    const deadline = dates.length ? dates.sort()[0] : '';
+    return { id, jobs, index, deadline };
+  }).filter(item => item.deadline &&
+    Date.parse(item.deadline + 'T00:00:00Z') >= todayMs &&
+    Date.parse(item.deadline + 'T00:00:00Z') <= todayMs + 7 * 86400_000)
+    .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.index - b.index);
+  const urgent = soon.slice(0, Math.ceil(maxDetails / 2));
+  const taken = new Set(urgent.map(item => item.id));
+  const normal = entries.filter(([id]) => !taken.has(id)).slice(0, maxDetails - urgent.length);
+  const queue = [...urgent.map(item => [item.id, item.jobs]), ...normal];
+  return { queue, urgentSelected: urgent.length, regularSelected: normal.length,
+    urgentCandidates: soon.length };
+}
+
 export async function verifyZrszFreshLinks(jobs, {
   client, previous = [], maxNewDetails = 60, delayMs = 150,
 } = {}) {
@@ -177,7 +205,8 @@ export async function verifyZrszFreshLinks(jobs, {
     if (!groups.has(idp)) groups.set(idp, []);
     groups.get(idp).push(job);
   }
-  const queue = [...groups.entries()].slice(0, maxNewDetails);
+  const plan = planZrszVerification(groups, maxNewDetails);
+  const { queue } = plan;
   let position = 0, attempted = 0, matched = 0, mismatched = 0, errors = 0, stop = false;
   const failures = [];
   const verifiedNow = [];
@@ -222,7 +251,9 @@ export async function verifyZrszFreshLinks(jobs, {
     ? { ...job, zrszIdStatus: 'mismatch-detail' } : job),
   stats: { cached: reused.stats.attached, candidates: queue.length,
     pendingJobs: eligible.length, uniqueCandidates: groups.size,
-    repeatedCandidateIds: eligible.length - groups.size, attempted, verified: matched,
+    repeatedCandidateIds: eligible.length - groups.size,
+    urgentSelected: plan.urgentSelected, regularSelected: plan.regularSelected,
+    urgentCandidates: plan.urgentCandidates, attempted, verified: matched,
     mismatched, errors, stoppedForErrors: stop } };
 }
 

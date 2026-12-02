@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { matchZrszListingIds, attachZrszOfficialVerifiedLinks, verifyZrszFreshLinks,
-  verifyZrszAmbiguousLinks } from '../source/zrsz-official-http.js';
+  verifyZrszAmbiguousLinks, planZrszVerification } from '../source/zrsz-official-http.js';
 
 const daily = [{ id: 'zrsz:RE91400', source: 'ZRSZ / PoiščiDelo', reference: 'RE91400',
   title: 'DIETNI KUHAR - M/Ž', company: 'Podjetje d.o.o.', deadline: '2026-12-01',
@@ -140,5 +140,28 @@ assert.equal(ambiguousIncomplete.stats.errors, 1);
 assert.equal(ambiguousIncomplete.stats.mismatched, 0);
 assert.ok(!ambiguousIncomplete.jobs[0].zrszCheckedIdps,
   'Brez registrske številke ne ustvarjaj negativnega predpomnilnika');
+
+
+// Prednost bližnjih rokov brez stradanja drugih kandidatov in brez
+// večjega števila zahtevkov. Primerjava je čista in ne obišče portala.
+const urgentGroups = new Map([
+  ['3509401', [{ deadline: '2027-01-20' }]],
+  ['3509402', [{ deadline: '2027-01-19' }]],
+  ['3509403', [{ deadline: '2026-12-04' }]],
+  ['3509404', [{ deadline: '2026-12-03' }]],
+  ['3509405', [{ deadline: '2026-12-02' }]],
+  ['3509406', [{ deadline: '2026-12-05' }]],
+]);
+const prioritized = planZrszVerification(urgentGroups, 4, '2026-12-02');
+assert.deepEqual(prioritized.queue.map(([id]) => id),
+  ['3509405', '3509404', '3509401', '3509402']);
+assert.equal(prioritized.urgentSelected, 2);
+assert.equal(prioritized.regularSelected, 2);
+assert.equal(prioritized.urgentCandidates, 4);
+assert.equal(new Set(prioritized.queue.map(([id]) => id)).size, 4);
+assert.equal(planZrszVerification(urgentGroups, 0, '2026-12-02').queue.length, 0);
+assert.deepEqual(planZrszVerification(urgentGroups, 3, '2026-12-20').queue
+  .map(([id]) => id), ['3509401', '3509402', '3509403'],
+  'Ko ni bližnjih rokov, nadaljuj po starem vrstnem redu');
 
 console.log('OK: uradni ZRSZ HTTP ID-ji, varno povezovanje in zaščita dvojnikov');
