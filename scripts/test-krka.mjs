@@ -37,7 +37,7 @@ const countryOnly = parseKrkaListing({ totalCount: 2, requisitions: [
   entry(9226, { locations: [{ country: 'SI' }] }),
   entry(7346, { displayJobTitle: 'SPLOŠNA BAZA KANDIDATOV ZA ŠTUDENTSKO DELO',
     locations: [{ country: 'SI' }], postingExpirationDate: '-' }),
-] });
+] }, { now: '2026-11-27T09:00:00Z' });
 assert.equal(countryOnly.jobs.length, 1);
 assert.equal(countryOnly.jobs[0].location, 'Slovenija', 'Ne izmišljaj kraja, če je znana samo država');
 assert.equal(countryOnly.general, 1, 'Splošno bazo izloči iz dejanskih razpisov');

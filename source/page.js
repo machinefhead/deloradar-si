@@ -463,9 +463,11 @@ export const page = String.raw`<!doctype html>
         var zrszJobs=jobs.filter(function(j){return j.source==='ZRSZ / PoiščiDelo'});
         var zrszDirect=zrszJobs.filter(function(j){return /^https:\/\/www\.ess\.gov\.si\//.test(String(j.url||''))&&/[?&]idp=\d{6,10}(?:\/|&|#|$)/.test(String(j.url||''))}).length;
         $('sourceStatus').innerHTML='<div class="sourceshead"><span>Vir</span><span>Oglasi</span></div>'+sources.slice().sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name,'sl')}).map(function(s){
-          var statusText=s.status==='live'?s.count+' oglasov':'Ni odziva';
-          return '<div class="sourceitem"><a class="name" target="_blank" rel="noopener noreferrer" href="'+safe(s.url)+'">'+safe(s.name)+' ↗</a><span class="pill '+(s.status!=='live'?'err':'')+'" aria-label="'+safe(statusText)+'" title="'+safe(statusText)+'">'+(s.status==='live'?s.count.toLocaleString('sl-SI'):'—')+'</span></div>'; }).join('');
+          var statusText=s.status==='live'?s.count+' oglasov':s.status==='stale'?s.count+' ohranjenih oglasov – zadnji zajem ni uspel':'Ni odziva';
+          return '<div class="sourceitem"><a class="name" target="_blank" rel="noopener noreferrer" href="'+safe(s.url)+'">'+safe(s.name)+' ↗</a><span class="pill '+(s.status!=='live'?'err':'')+'" aria-label="'+safe(statusText)+'" title="'+safe(statusText)+'">'+(s.status==='live'||s.status==='stale'?s.count.toLocaleString('sl-SI'):'—')+'</span></div>'; }).join('');
         var insights=[];
+        var unavailable=sources.filter(function(s){return s.status!=='live'});
+        if(unavailable.length)insights.push('<p><strong>Neosveženi viri:</strong></p><ul>'+unavailable.map(function(s){return '<li>'+safe(s.name)+': '+s.count+' ohranjenih oglasov · '+(s.lastSuccessAt?'zadnji uspešni zajem '+safe(new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(s.lastSuccessAt))):'brez potrjenega zajema')+' · '+(s.lastAttempts||1)+' poskus(a)</li>'}).join('')+'</ul>');
         var duplicateSources=sources.filter(function(s){return s.likelyDuplicates>0}).sort(function(a,b){return b.likelyDuplicates-a.likelyDuplicates});
         if(duplicateSources.length){
           var duplicateRecords=duplicateSources.reduce(function(sum,s){return sum+s.likelyDuplicates},0);
@@ -489,14 +491,14 @@ export const page = String.raw`<!doctype html>
         $('sourceInsights').hidden=!insights.length;
         var active=sources.filter(function(s){return s.status==='live'}).length;
         $('sourceSummary').textContent=active===sources.length?active+' virov dosegljivih':active+' od '+sources.length+' virov dosegljivih';
-        $('sourcesNum').textContent=active;
-        document.querySelector('.stats .stat:nth-child(2) .foot').textContent='od '+sources.length+' povezanih';
+        $('sourcesNum').textContent=sources.length;
+        document.querySelector('.stats .stat:nth-child(2) .foot').textContent=active+' dosegljivih';
         var linkedNames=new Set(sources.map(function(s){return s.name}));
         var excludedPlanned=new Set(['Careerjet','SPAR Slovenija','HOFER Slovenija','Zaposlitev.net','Iskra']);
         var pending=planned.filter(function(s){return !excludedPlanned.has(s.name)&&!linkedNames.has(s.name)}).slice().sort(function(a,b){return (a.priority||3)-(b.priority||3)||a.name.localeCompare(b.name,'sl')});
         $('planned').innerHTML=pending.map(function(s){return '<div class="sourcecard"><a target="_blank" rel="noopener noreferrer" href="'+safe(s.href)+'">'+safe(s.name)+' ↗</a><p>'+safe(s.note)+'</p><span class="tag">'+safe(s.status||'V raziskavi')+'</span></div>'}).join('')||'<p>Trenutno ni novih preverjenih kandidatov za povezavo.</p>';
         var broken=sources.filter(function(s){return s.status!=='live'});
-        $('notice').innerHTML=broken.length?'<div class="notice">Pozor: '+broken.map(function(x){return safe(x.name)}).join(', ')+' trenutno ni dosegljiv. Spodaj so samo uspešno pridobljeni oglasi.</div>':'';
+        $('notice').innerHTML=broken.length?'<div class="notice">Pozor: '+broken.map(function(x){return safe(x.name)}).join(', ')+' – zadnji zajem ni uspel. Ohranjenih je '+broken.filter(function(s){return s.status==='stale'}).reduce(function(n,s){return n+s.count},0)+' oglasov iz prejšnjih zajemov; drugi viri so posodobljeni.</div>':'';
       }
       function matchesJob(j,exceptFacet){
         var q=normalizeTerm($('search').value);
@@ -752,7 +754,7 @@ export const page = String.raw`<!doctype html>
             $('updated').textContent='Posnetek zbran: '+(checkedAt?new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(checkedAt)):'—')+'. Kategorije so ocenjene iz nazivov; neznane regije so označene.';
           }else{
             var fullCapture=captureMode==='incremental'?lastFullCheckedAt:checkedAt;
-            $('updated').textContent='Zadnji celotni zajem: '+(fullCapture?localDateTime(new Date(fullCapture)):'—');
+            $('updated').textContent='Zadnji celotni zajem: '+(fullCapture?localDateTime(new Date(fullCapture)):'—')+(data.captureSummary&&data.captureSummary.failed?' ('+data.captureSummary.successful+'/'+data.captureSummary.total+')':'');
           }
         }).catch(function(){noticeMessage('Oglasov trenutno ni mogoče pridobiti. Preveri povezavo in poskusi znova.');$('jobRows').innerHTML='<tr><td colspan="6" class="empty">Napaka pri pridobivanju podatkov.</td></tr>'}).finally(function(){$('progress').style.display='none';if(offline){$('refresh').disabled=false;$('refresh').textContent='↻   Preberi testni posnetek'}});
       }

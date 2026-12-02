@@ -53,7 +53,8 @@ if (process.env.DELORADAR_REQUIRE_WHC === '1') {
 }
 if (process.env.ZRSZ_OFFICIAL_HTTP_ENABLED === '1') {
   const zrsz = data.sources.find(s => s.id === 'zrsz');
-  assert.ok(zrsz?.status === 'live' && zrsz.count > 0, 'Samodejni ZRSZ HTTP uvoz ni uspel');
+  assert.ok(zrsz, 'ZRSZ manjka v konfiguraciji');
+  if (process.env.DELORADAR_REQUIRE_ALL_SOURCES === '1') assert.ok(zrsz.status === 'live' && zrsz.count > 0, 'Samodejni ZRSZ HTTP uvoz ni uspel');
 }
 if (data.jobs.length === 0) {
   // Ne objavi prazne strani ob začasnem izpadu vseh virov.

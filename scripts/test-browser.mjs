@@ -55,7 +55,7 @@ try {
     const fullCaptureLabel = fullCapture ? new Intl.DateTimeFormat('sl-SI', {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Ljubljana',
     }).format(new Date(fullCapture)) : '—';
-    assert.equal(await page.locator('#updated').innerText(), 'Zadnji celotni zajem: ' + fullCaptureLabel,
+    assert.equal(await page.locator('#updated').innerText(), 'Zadnji celotni zajem: ' + fullCaptureLabel + (snapshot.captureSummary?.failed ? ' (' + snapshot.captureSummary.successful + '/' + snapshot.captureSummary.total + ')' : ''),
       'Ciljni zajemi ne smejo spremeniti datuma zadnjega celotnega zajema v glavi');
     assert.equal(await page.locator('#planned .sourcecard').filter({ hasText: 'Careerjet' }).count(), 0,
       'Careerjet kot agregator ni več kandidat za samostojen uvoz');

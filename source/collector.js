@@ -25,7 +25,7 @@ import { getTelekom, TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { getA1, A1_SOURCE, A1_URL } from './a1.js';
 import { getPetrol, PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { getT2, T2_SOURCE, T2_URL } from './t2.js';
-import { markLikelyDuplicates } from './duplicates.js';
+import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
 import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails } from './job-enrichment.js';
@@ -111,7 +111,7 @@ async function previousSnapshot() {
       const response = await fetch(DETAIL_CACHE_URL, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } });
       if (!response.ok || Number(response.headers.get('content-length')) > 35_000_000) return {};
       const snapshot = await response.json();
-      return Array.isArray(snapshot?.jobs) ? snapshot : {};
+      return Array.isArray(snapshot?.jobs) && Array.isArray(snapshot?.sources) && Number.isFinite(Date.parse(snapshot.checkedAt)) ? snapshot : {};
     } catch (error) {
       console.warn('DeloRadar: predhodni opisi začasno niso dosegljivi: ' + String(error?.message || error));
       return {};
@@ -753,108 +753,98 @@ async function getIscidelo() {
 }
 async function collect() {
   if (cached && Date.now() - cachedAt < CACHE_MS) return cached;
+  previousSnapshotPromise = undefined;
+  const baseline = await previousSnapshot();
   let zrszDiagnostics, linkedinResult, mjobResult, krkaResult, telekomResult, a1Result;
-  const collectors = [getOptius(), getKariera(), getGov(), getAtama(), getPublicTrenkwalder(), getAgado(), getAdecco(), getRekruter(), getNove(), getLidl(), getKolektor(), getMojeDelo(), getZaposlitevInfo(), getMercator(), getIscidelo()];
-  if (ZRSZ_JSON_URL || ZRSZ_OFFICIAL_HTTP_ENABLED) collectors.push(
-    ZRSZ_OFFICIAL_HTTP_ENABLED ? previousJobs().then(async oldJobs => {
-      const result = await getZrszOfficialHttp({ previous: oldJobs, withStats: true,
-        maxNewDetails: Math.min(250, detailLimit('ZRSZ_VERIFY_NEW_LIMIT', 100)),
-      });
-      zrszDiagnostics = result.stats;
-      return result.jobs;
-    }) : getZrszJson(ZRSZ_JSON_URL));
-  collectors.push(getDm(), getNovaPriloznost(), previousJobs().then(oldJobs => getManpower({
-    previous: oldJobs, maxDetails: detailLimit('DETAIL_MANPOWER_LIMIT', 20),
-  })), previousJobs().then(oldJobs => getWhc({
-    previous: oldJobs, maxDetails: detailLimit('DETAIL_WHC_LIMIT', 24),
-  })), getStudentWork(), previousJobs().then(oldJobs => getCompeto({ previous: oldJobs })), getCeltra(),
-  getIzs(), getHidria(), getLthCastings(), getTelkom(), getPse(), getIskraemeco(), getFirstJob(), getCinkarna(),
-  previousSnapshot().then(async snapshot => {
-    mjobResult = await getMjob({ previous: snapshot.jobs || [], previousState: snapshot.discovery?.mjob || {},
+  const collectors = [
+    () => getOptius(), () => getKariera(), () => getGov(), () => getAtama(),
+    () => getPublicTrenkwalder(), () => getAgado(), () => getAdecco(), () => getRekruter(),
+    () => getNove(), () => getLidl(), () => getKolektor(), () => getMojeDelo(),
+    () => getZaposlitevInfo(), () => getMercator(), () => getIscidelo()
+  ];
+  if (ZRSZ_JSON_URL || ZRSZ_OFFICIAL_HTTP_ENABLED) collectors.push(async () => {
+    if (!ZRSZ_OFFICIAL_HTTP_ENABLED) return getZrszJson(ZRSZ_JSON_URL);
+    const result = await getZrszOfficialHttp({ previous: baseline.jobs || [], withStats: true,
+      maxNewDetails: Math.min(250, detailLimit('ZRSZ_VERIFY_NEW_LIMIT', 100)) });
+    zrszDiagnostics = result.stats;
+    return result.jobs;
+  });
+  collectors.push(() => getDm(), () => getNovaPriloznost(), () => getManpower({
+    previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_MANPOWER_LIMIT', 20),
+  }), () => getWhc({ previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_WHC_LIMIT', 24) }),
+  () => getStudentWork(), () => getCompeto({ previous: baseline.jobs || [] }), () => getCeltra(),
+  () => getIzs(), () => getHidria(), () => getLthCastings(), () => getTelkom(), () => getPse(),
+  () => getIskraemeco(), () => getFirstJob(), () => getCinkarna(),
+  async () => {
+    mjobResult = await getMjob({ previous: baseline.jobs || [], previousState: baseline.discovery?.mjob || {},
       maxDetails: Math.min(50, detailLimit('MJOB_NEW_LIMIT', 8)) });
     return mjobResult.jobs;
-  }),
-  getKrka().then(result => { krkaResult = result; return result.jobs; }),
-  getTelekom().then(result => { telekomResult = result; return result.jobs; }),
-  getA1().then(result => { a1Result = result; return result.jobs; }),
-  getPetrol().then(result => result.jobs),
-  getT2().then(result => result.jobs),
-  previousSnapshot().then(async snapshot => {
+  },
+  () => getKrka().then(result => { krkaResult = result; return result.jobs; }),
+  () => getTelekom().then(result => { telekomResult = result; return result.jobs; }),
+  () => getA1().then(result => { a1Result = result; return result.jobs; }),
+  () => getPetrol().then(result => result.jobs), () => getT2().then(result => result.jobs),
+  async () => {
     linkedinResult = await getLinkedinViaDelovnaMesta({
-      previous: snapshot.jobs || [],
-      previousState: snapshot.discovery?.delovnamestaLinkedin || {},
+      previous: baseline.jobs || [], previousState: baseline.discovery?.delovnamestaLinkedin || {},
     });
     return linkedinResult.jobs;
-  }),
-  ...EMPLOYER_MIRRORS.map(item => previousJobs().then(previous =>
-    getEmployerViaDelovnaMesta(item, { previous }))),
-  getMerkurRecruitee(),
-  ...ATS_BOARDS.map(board => getPublicAtsBoard(board)),
-  ...WORKABLE_BOARDS.map(board => getPublicWorkableBoard(board)),
-  ...SMARTRECRUITERS_BOARDS.map(board => previousJobs().then(previous =>
-    getPublicSmartRecruitersBoard(board, { previous, maxNewDetails: detailLimit('DETAIL_SMARTRECRUITERS_LIMIT', 100) }))),
-  ...ASHBY_BOARDS.map(board => getPublicAshbyBoard(board)));
-  if (CAREERJET_DATA_API_KEY) collectors.push(previousJobs().then(async oldJobs => {
-    const result = await fetchCareerjetDataApi({ apiKey: CAREERJET_DATA_API_KEY,
-      maxPages: 1, maxDetails: 10, previous: oldJobs });
-    console.log(`DeloRadar: Careerjet JSON ${result.jobs.length} oglasov, ${result.stats.detailsRequested} dodatnih HTTP opisov.`);
+  },
+  ...EMPLOYER_MIRRORS.map(item => () => getEmployerViaDelovnaMesta(item, { previous: baseline.jobs || [] })),
+  () => getMerkurRecruitee(),
+  ...ATS_BOARDS.map(board => () => getPublicAtsBoard(board)),
+  ...WORKABLE_BOARDS.map(board => () => getPublicWorkableBoard(board)),
+  ...SMARTRECRUITERS_BOARDS.map(board => () => getPublicSmartRecruitersBoard(board, {
+    previous: baseline.jobs || [], maxNewDetails: detailLimit('DETAIL_SMARTRECRUITERS_LIMIT', 100) })),
+  ...ASHBY_BOARDS.map(board => () => getPublicAshbyBoard(board)));
+  if (CAREERJET_DATA_API_KEY) collectors.push(async () => {
+    const result = await fetchCareerjetDataApi({ apiKey: CAREERJET_DATA_API_KEY, maxPages: 1, maxDetails: 10,
+      previous: baseline.jobs || [] });
+    console.log('DeloRadar: Careerjet JSON ' + result.jobs.length + ' oglasov, ' + result.stats.detailsRequested + ' dodatnih HTTP opisov.');
     return result.jobs;
-  }));
-  if (EURES_HTTP_ENABLED) collectors.push(previousJobs().then(async oldJobs => {
-    const recent = reuseRecentEuresJobs(oldJobs);
+  });
+  if (EURES_HTTP_ENABLED) collectors.push(async () => {
+    const recent = reuseRecentEuresJobs(baseline.jobs || []);
     if (recent.length) {
-      console.log(`DeloRadar: EURES ${recent.length} svežih oglasov iz prejšnjega zajema (brez novih HTTP poizvedb).`);
+      console.log('DeloRadar: EURES ' + recent.length + ' svežih oglasov iz prejšnjega zajema (brez novih HTTP poizvedb).');
       return recent;
     }
     const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100 });
-    console.log(`DeloRadar: EURES HTTP ${result.stats.searchHits} zadetkov, ${result.stats.unique} dodatnih, ` +
-      `${result.stats.cityConfirmed} s krajem, ${result.stats.countryOnly} brez kraja, ${result.stats.failures} napak; ` +
-      `iskanje ${Math.round(result.stats.searchDurationMs / 1000)} s, podrobnosti ${Math.round(result.stats.detailsDurationMs / 1000)} s.`);
+    console.log('DeloRadar: EURES HTTP ' + result.stats.searchHits + ' zadetkov, ' + result.stats.unique +
+      ' dodatnih, ' + result.stats.cityConfirmed + ' s krajem, ' + result.stats.countryOnly + ' brez kraja, ' +
+      result.stats.failures + ' napak; iskanje ' + Math.round(result.stats.searchDurationMs / 1000) +
+      ' s, podrobnosti ' + Math.round(result.stats.detailsDurationMs / 1000) + ' s.');
     const checkedAt = new Date().toISOString();
     return result.jobs.map(job => ({ ...job, euresFetchedAt: checkedAt }));
-  }));
-  const startedAt = Date.now();
-  const observed = collectors.map((promise, i) => Promise.resolve(promise).then(
-    jobs => {
-      console.log(`DeloRadar: vir ${SOURCES[i].id} pripravljen v ${Math.round((Date.now() - startedAt) / 1000)} s (${jobs.length} oglasov)`);
-      return jobs;
-    },
-    error => {
-      console.warn(`DeloRadar: vir ${SOURCES[i].id} neuspešen po ${Math.round((Date.now() - startedAt) / 1000)} s`);
-      throw error;
-    },
-  ));
-  const results = await Promise.allSettled(observed);
+  });
+  const results = await collectWithRetry(SOURCES, collectors);
   if (EURES_HTTP_ENABLED && results.at(-1)?.status === 'fulfilled') {
     const otherJobs = results.slice(0, -1).flatMap(r => r.status === 'fulfilled' ? r.value : []);
     results.at(-1).value = excludeExistingEures(results.at(-1).value, otherJobs).unique;
   }
-  results.forEach((result, i) => {
-    if (result.status === 'rejected') {
-      const reason = result.reason;
-      console.warn('DeloRadar: vir ' + SOURCES[i].id + ' ni dosegljiv: ' +
-        String(reason?.message || reason || 'Neznana napaka') + (reason?.cause?.code ? ' [' + reason.cause.code + ']' : ''));
-    }
-  });
-  const jobs = markLikelyDuplicates(Array.from(new Map(results.flatMap(r => r.status === 'fulfilled' ? r.value : []).map(j => [j.id, j])).values()));
-  const markedBySource = new Map();
-  for (const job of jobs) if (job.duplicateGroup) {
-    markedBySource.set(job.source, (markedBySource.get(job.source) || 0) + 1);
+  const merged = mergeFullCapture(SOURCES, results, baseline);
+  for (const s of merged.sources) {
+    if (s.status !== 'live') continue;
+    if (s.id === 'zrsz' && zrszDiagnostics) s.zrsz = zrszDiagnostics;
+    if (s.id === 'mjob' && mjobResult) s.mjob = mjobResult.progress;
+    if (s.id === 'krka' && krkaResult) s.krka = krkaResult.progress;
+    if (s.id === 'telekom' && telekomResult) s.telekom = telekomResult.progress;
+    if (s.id === 'a1' && a1Result) s.a1 = a1Result.progress;
+    if (s.id === 'linkedin' && linkedinResult) s.scanProgress = linkedinResult.progress;
   }
-  const sources = SOURCES.map((source, i) => ({ ...source,
-    status: results[i].status === 'fulfilled' ? 'live' : 'error',
-    count: results[i].status === 'fulfilled' ? results[i].value.length : 0,
-    likelyDuplicates: markedBySource.get(source.name) || 0,
-    ...(source.id === 'zrsz' && zrszDiagnostics ? { zrsz: zrszDiagnostics } : {}),
-    ...(source.id === 'mjob' && mjobResult ? { mjob: mjobResult.progress } : {}),
-    ...(source.id === 'krka' && krkaResult ? { krka: krkaResult.progress } : {}),
-    ...(source.id === 'telekom' && telekomResult ? { telekom: telekomResult.progress } : {}),
-    ...(source.id === 'a1' && a1Result ? { a1: a1Result.progress } : {}),
-    ...(source.id === 'linkedin' && linkedinResult ? { scanProgress: linkedinResult.progress } : {}) }));
-  cached = { jobs, sources, planned: PLANNED, checkedAt: new Date().toISOString(), storage: 'browser-local',
-    discovery: { delovnamestaLinkedin: linkedinResult?.state || {}, mjob: mjobResult?.state || {} },
-    captureMode: 'full' };
-  cachedAt = Date.now() - (sources.some(s => s.status === 'error') ? CACHE_MS - 60_000 : 0);
+  const live = id => merged.sources.some(s => s.id === id && s.status === 'live');
+  cached = { ...merged, planned: PLANNED, storage: 'browser-local',
+    discovery: {
+      ...baseline.discovery,
+      delovnamestaLinkedin: live('linkedin') && linkedinResult ? linkedinResult.state : baseline.discovery?.delovnamestaLinkedin || {},
+      mjob: live('mjob') && mjobResult ? mjobResult.state : baseline.discovery?.mjob || {},
+    } };
+  console.log('DeloRadar: povzetek ' + JSON.stringify(merged.captureSummary));
+  console.log('DeloRadar: neuspešni viri ' + JSON.stringify(merged.sources.filter(s => s.status !== 'live').map(s => ({
+    id: s.id, status: s.status, count: s.count, attempts: s.lastAttempts, reason: s.failureKind }))));
+  console.log('DeloRadar: pregled prekrivanja ' + JSON.stringify(merged.sources.map(s => ({
+    id: s.id, status: s.status, count: s.count, overlap: s.overlap, notProvenDuplicate: s.notProvenDuplicate }))));
+  cachedAt = Date.now();
   return cached;
 }
 export default {
