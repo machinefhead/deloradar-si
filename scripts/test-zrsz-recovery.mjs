@@ -53,6 +53,13 @@ assert.equal(result.stats.repeatedId, 2);
 assert.equal(result.stats.noHistory, 1);
 assert.equal(result.stats.byPrefix.IE, 1);
 assert.equal(JSON.stringify(jobs), input, 'Revizija ne sme spremeniti posnetka');
+assert.equal(findZrszHistoricalCandidates([pending('RJ99999')], [
+  { reference: 'RJ99999', idp: '3500012' }], []).candidates.length, 1,
+  'Zgodovinski kandidat sam zase ne sme ustvariti potrjenega URL-ja');
+assert.equal(findZrszHistoricalCandidates([pending('RJ99999',
+  { zrszIdCandidate: '3500012', zrszIdStatus: 'matched-listing-pending-detail' })], [
+  { reference: 'RJ99999', idp: '3500012' }], []).candidates.length, 0,
+  'Novega ID-ja ne predlagaj, če je že v preverjanju');
 assert.throws(() => findZrszHistoricalCandidates({}, [], []), /neveljavne/);
 assert.throws(() => findZrszHistoricalCandidates(jobs, {}, []), /neveljavne/);
 console.log('ZRSZ: zgodovinske reference, konflikti in preprečevanje napačnih ID-jev uspešno.');
