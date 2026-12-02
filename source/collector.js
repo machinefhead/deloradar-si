@@ -803,19 +803,22 @@ async function collect() {
     console.log('DeloRadar: Careerjet JSON ' + result.jobs.length + ' oglasov, ' + result.stats.detailsRequested + ' dodatnih HTTP opisov.');
     return result.jobs;
   });
+  let euresSearchAt = '';
   if (EURES_HTTP_ENABLED) collectors.push(async () => {
-    const recent = reuseRecentEuresJobs(baseline.jobs || []);
+    const recent = reuseRecentEuresJobs(baseline.jobs || [], Date.now(),
+      20 * 3600000, baseline.discovery?.euresSearchAt || '');
     if (recent.length) {
       console.log('DeloRadar: EURES ' + recent.length + ' svežih oglasov iz prejšnjega zajema (brez novih HTTP poizvedb).');
       return recent;
     }
-    const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100 });
+    const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100,
+      existingJobs: baseline.jobs || [] });
     console.log('DeloRadar: EURES HTTP ' + result.stats.searchHits + ' zadetkov, ' + result.stats.unique +
       ' dodatnih, ' + result.stats.cityConfirmed + ' s krajem, ' + result.stats.countryOnly + ' brez kraja, ' +
       result.stats.failures + ' napak; iskanje ' + Math.round(result.stats.searchDurationMs / 1000) +
       ' s, podrobnosti ' + Math.round(result.stats.detailsDurationMs / 1000) + ' s.');
-    const checkedAt = new Date().toISOString();
-    return result.jobs.map(job => ({ ...job, euresFetchedAt: checkedAt }));
+    euresSearchAt = new Date().toISOString();
+    return result.jobs;
   });
   const results = await collectWithRetry(SOURCES, collectors);
   if (EURES_HTTP_ENABLED && results.at(-1)?.status === 'fulfilled') {
@@ -838,6 +841,8 @@ async function collect() {
       ...baseline.discovery,
       delovnamestaLinkedin: live('linkedin') && linkedinResult ? linkedinResult.state : baseline.discovery?.delovnamestaLinkedin || {},
       mjob: live('mjob') && mjobResult ? mjobResult.state : baseline.discovery?.mjob || {},
+      euresSearchAt: live('eures') && euresSearchAt ?
+        euresSearchAt : baseline.discovery?.euresSearchAt || '',
     } };
   console.log('DeloRadar: povzetek ' + JSON.stringify(merged.captureSummary));
   console.log('DeloRadar: neuspešni viri ' + JSON.stringify(merged.sources.filter(s => s.status !== 'live').map(s => ({

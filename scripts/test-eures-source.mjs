@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { euresSourceHint, normalizeEuresJob, excludeExistingEures, fetchEuresAdditional, reuseRecentEuresJobs } from '../source/eures-source.js';
+import { euresSourceHint, normalizeEuresJob, excludeExistingEures, fetchEuresAdditional, reuseRecentEuresJobs, planEuresDetails } from '../source/eures-source.js';
 
 assert.equal(euresSourceHint(Buffer.from('3495881 14').toString('base64url')), '14');
 assert.equal(euresSourceHint(Buffer.from('2929234 19').toString('base64url')), '19');
@@ -57,4 +57,77 @@ const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetail
 assert.deepEqual(searchedPages, [1, 2, 3, 4], 'EURES: štiri strani pošljemo v enem HTTP paketu');
 assert.equal(searchOnly.stats.searchHits, 4);
 await assert.rejects(fetchEuresAdditional({ startPage: 65, pages: 2 }), /neveljavne meje/);
+
+// Postopno zajemanje: v drugem pregledu preskoči potrjena in nadaljuj naprej,
+// brez dodatnih zahtevkov. Kandidati, ki izginejo iz iskalnika, ne ostanejo.
+const scanNow = Date.parse('2026-12-02T12:00:00Z');
+const mkId = n => Buffer.from(String(3900000 + n) + ' 19').toString('base64url');
+const scanHits = Array.from({ length: 5 }, (_, i) => ({
+  ...hit, id: mkId(i + 1), title: 'Novo delo ' + (i + 1),
+}));
+const fetched = n => ({ ...job, id: 'eures:' + mkId(n),
+  url: 'https://europa.eu/eures/portal/jv-se/jv-details/' + mkId(n) + '?lang=sl',
+  euresFetchedAt: new Date(scanNow - 86400_000).toISOString(),
+  deadline: '2026-12-28',
+});
+const planFirst = planEuresDetails(scanHits, [], 2, scanNow);
+assert.equal(planFirst.selected.length, 2);
+assert.equal(planFirst.reused.length, 0);
+const planSecond = planEuresDetails(scanHits, [fetched(1), fetched(2)], 2, scanNow);
+assert.deepEqual(planSecond.selected.map(x => x.id), [mkId(3), mkId(4)]);
+assert.equal(planSecond.reused.length, 2);
+const planThird = planEuresDetails(scanHits, [1, 2, 3, 4].map(fetched), 2, scanNow);
+assert.deepEqual(planThird.selected.map(x => x.id), [mkId(5)]);
+assert.equal(planThird.reused.length, 4);
+const planOnlyPresent = planEuresDetails(scanHits.slice(2), [fetched(1), fetched(2)], 2, scanNow);
+assert.equal(planOnlyPresent.reused.length, 0, 'Oglas, ki ga ni več v iskalniku, ne ostane v predpomnilniku');
+const stale = { ...fetched(1), euresFetchedAt: new Date(scanNow - 15 * 86400_000).toISOString() };
+const expired = { ...fetched(2), deadline: '2026-11-25' };
+const planRefresh = planEuresDetails(scanHits.slice(0, 2), [stale, expired], 2, scanNow);
+assert.deepEqual(planRefresh.selected.map(x => x.id), [mkId(1)]);
+assert.equal(planRefresh.reused.length, 0);
+assert.throws(() => planEuresDetails(scanHits, [], 4001, scanNow), /neveljaven/);
+
+// Ne ponavljamo 65 strani EURES vsakih 12 ur: merilo je datum dejanskega iskanja,
+// ne starost posamezne že potrjene objave (največ 14 dni).
+const reusedOld = { ...fetched(1),
+  euresFetchedAt: new Date(scanNow - 3 * 86400_000).toISOString() };
+assert.equal(reuseRecentEuresJobs([reusedOld], scanNow, 20 * 3600000,
+  new Date(scanNow - 13 * 3600000).toISOString()).length, 1);
+assert.equal(reuseRecentEuresJobs([reusedOld], scanNow, 20 * 3600000,
+  new Date(scanNow - 21 * 3600000).toISOString()).length, 0);
+
+// Funkcijski HTTP preizkus: dve zaporedni poizvedbi ohranjata potrjene,
+// dodajata nove in zahtevata podrobnosti samo za nove EURES ID-je.
+const searchBatch = scanHits.slice(0, 3);
+const detailById = Object.fromEntries(searchBatch.map(h => [h.id,
+  { ...detail, id: h.id, jvProfiles: { hr: { ...detail.jvProfiles.hr,
+    title: h.title, lastApplicationDate: Date.parse('2026-12-28T00:00:00Z') } } }]));
+async function scanWith(previous = []) {
+  const calls = [];
+  const output = await fetchEuresAdditional({
+    pages: 1, pageSize: 3, maxDetails: 2, pauseMs: 0, now: scanNow,
+    existingJobs: previous, fetchImpl: async (url, opts) => {
+      calls.push(url);
+      const isSearch = url.endsWith('/jv-search/search');
+      const idFromUrl = isSearch ? '' : decodeURIComponent(url.split('/jv/id/')[1].split('?')[0]);
+      const obj = isSearch ? { jvs: searchBatch, numberRecords: 3 } : detailById[idFromUrl];
+      return new Response(JSON.stringify(obj),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  return { output, calls };
+}
+const scanOne = await scanWith();
+assert.equal(scanOne.output.jobs.length, 2);
+assert.equal(scanOne.calls.length, 3);
+const scanTwo = await scanWith(scanOne.output.jobs);
+assert.equal(scanTwo.output.jobs.length, 3);
+assert.equal(scanTwo.calls.length, 2, 'Ob ponovnem zajemu zahtevaj samo eno novo podrobnost');
+assert.equal(scanTwo.output.stats.reusedFromSearch, 2);
+const scanThree = await scanWith(scanTwo.output.jobs);
+assert.equal(scanThree.output.jobs.length, 3);
+assert.equal(scanThree.calls.length, 1, 'Ko so vsi potrjeni, zadostuje en iskalni zahtevek');
+assert.equal(scanThree.output.stats.candidates, 0);
+
 console.log('EURES: dodatni oglasi in deduplikacija OK');
