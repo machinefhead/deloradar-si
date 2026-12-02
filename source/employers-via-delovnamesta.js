@@ -6,7 +6,6 @@ import { jobPostingDetails, readableJobText } from './job-details.js';
 // opis posameznega oglasa pa ponovno preverimo na 14 dni.
 const SITE = 'https://delovnamesta.si';
 export const EMPLOYER_MIRRORS = [
-  { id: 'novartis', name: 'Novartis', slugs: ['novartis-lek', 'novartis-in-slovenia', 'novartis-farmacevtska-proizvodnja'], hosts: ['novartis.wd3.myworkdayjobs.com'], url: 'https://www.novartis.com/si-en/careers/career-search' },
   { id: 'sandoz', name: 'Sandoz', slugs: ['sandoz'], hosts: ['sandoz.wd103.myworkdayjobs.com'], url: 'https://www.sandoz.com/careers' },
   { id: 'akrapovic', name: 'Akrapovič', slugs: ['akrapovic'], hosts: ['jobs.akrapovic.com'], url: 'https://jobs.akrapovic.com/' },
   { id: 'rcs', name: 'RCS agencija', slugs: ['rcs'], hosts: ['www.rcsagencija.si'], url: 'https://www.rcsagencija.si/' },
