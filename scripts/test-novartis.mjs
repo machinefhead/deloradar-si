@@ -12,7 +12,7 @@ const row = (n, opts = {}) => '<tr class="odd"><td class="views-field views-fiel
   '<a href="' + (opts.url || path(n)) + '">Raziskovalec ' + n + '</a> Regular, Full time</td>' +
   '<td class="views-field views-field-field-job-business-unit">Research</td>' +
   '<td class="views-field views-field-field-job-country">' + (opts.country || 'Slovenija') + '</td>' +
-  '<td class="views-field views-field-field-job-site">Mengeš</td>' +
+  '<td class="views-field views-field-field-job-work-location">Mengeš</td>' +
   '<td class="views-field views-field-field-job-posted-date">01 December 2026</td></tr>';
 const list = (items, count = 11) => '<html><p>Showing ' + count +
   ' results</p><table><thead><tr><th>Job Title</th></tr></thead><tbody>' +
@@ -25,6 +25,16 @@ assert.equal(initial.items.length, 10);
 assert.equal(initial.items[0].id, 'novartis:10080001');
 assert.equal(initial.items[0].reference, 'REQ-10080001');
 assert.equal(initial.items[0].location, 'Mengeš');
+
+assert.equal(initial.items[0].locationConfidence, 'city-confirmed');
+const alternateOldClass = parseNovartisListing(first.replace(/field-job-work-location/g,
+  'field-job-site'));
+assert.equal(alternateOldClass.items[0].location, 'Mengeš',
+  'Podpri tudi prejšnje oblikovanje razpisnega stolpca');
+assert.equal(parseNovartisListing(first.replace(/<td class="views-field views-field-field-job-work-location">Mengeš<\/td>/,
+  '<td class="views-field views-field-field-job-work-location">Ljubljana</td>')).items[0].location,
+  'Ljubljana');
+
 assert.equal(initial.items[0].jobCategory, 'Research');
 assert.equal(initial.items[0].employmentType, 'Regular, Full time');
 assert.equal(initial.items[0].url, path(1));

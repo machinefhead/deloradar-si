@@ -51,7 +51,8 @@ export function parseNovartisListing(html) {
     const title = clean(anchor[2]).slice(0, 350);
     const country = clean(col(row, 'country'));
     if (!title || !/\bslovenij[ae]\b|\bslovenia\b/i.test(country)) continue;
-    const site = clean(col(row, 'site')).slice(0, 180);
+    // Uradni Novartis HTML uporablja stolpec job-work-location.
+    const site = clean(col(row, 'work-location') || col(row, 'site')).slice(0, 180);
     const location = site || 'Slovenija (kraj ni naveden)';
     const jobCategory = clean(col(row, 'business-unit')).slice(0, 180);
     const employmentType = clean(titleCell.replace(anchor[0], '')).slice(0, 180);
