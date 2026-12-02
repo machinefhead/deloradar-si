@@ -638,11 +638,21 @@ const goodAgado = await getAgado({ pauseMs: 0, fetchText: async url => {
 } });
 assert.deepEqual(goodCalls, [agadoPrimary]);
 assert.equal(goodAgado[0].id, 'agado:253174');
+const alternateMarkup = agadoHtml
+  .replace('class="single_job_student"', 'class="single_job_student expanded"')
+  .replace('href="https://www.agado.si/', 'href="/')
+  .replace('<h5>', '<h3>').replace('</h5>', '</h3>');
+const alternateJobs = parseAgadoListings(alternateMarkup);
+assert.equal(alternateJobs.length, 1);
+assert.equal(alternateJobs[0].id, 'agado:253174');
+assert.equal(alternateJobs[0].url, 'https://www.agado.si/iskalci/69/vsa-prosta-delovna-mesta/j253174/oglas-253174');
+assert.equal(parseAgadoListings(alternateMarkup.replace('href="/iskalci/', 'href="https://phishing.example/iskalci/')).length, 0,
+  'Zunanje povezave ne smejo biti oglasi Agado');
 const retryCalls = [];
 const fallbackAgado = await getAgado({ pauseMs: 0, fetchText: async url => {
   retryCalls.push(url);
   if (url === agadoPrimary) throw Error('HTTP 500: Agado');
-  return agadoHtml;
+  return alternateMarkup;
 } });
 assert.deepEqual(retryCalls, [agadoPrimary, agadoFallback]);
 assert.equal(fallbackAgado.length, 1);

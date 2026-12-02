@@ -305,13 +305,23 @@ async function getTrenkwalder() {
   if (!jobs.length) throw Error('Unexpected Trenkwalder listing format');
   return jobs;
 }
+function officialAgadoJobLink(href) {
+  try {
+    const url = new URL(String(href).replace(/&amp;/gi, '&'), 'https://www.agado.si');
+    const match = url.pathname.match(/^\/iskalci\/69\/vsa-prosta-delovna-mesta\/j(\d{2,8})\/[a-z0-9-]+\/?$/i);
+    return url.origin === 'https://www.agado.si' && !url.search && !url.hash && match
+      ? { id: match[1], url: url.href } : null;
+  } catch { return null; }
+}
 export function parseAgadoListings(html) {
   const jobs = [];
-  const cards = [...html.matchAll(/<div\s+class=["']single_job_student["'][^>]*>/gi)];
+  const cards = [...html.matchAll(/<div\s+class=["'][^"']*\bsingle_job_student\b[^"']*["'][^>]*>/gi)];
   for (let i = 0; i < cards.length; i++) {
     const card = html.slice(cards[i].index, cards[i + 1]?.index || Math.min(cards[i].index + 3500, html.length));
-    const link = card.match(/<a\b[^>]*href=["'](https:\/\/www\.agado\.si\/iskalci\/69\/vsa-prosta-delovna-mesta\/j(\d+)\/[^"']+)["']/i);
-    const title = plain(card.match(/<div\s+class=["']job_title["'][^>]*>[\s\S]*?<h5[^>]*>([\s\S]*?)<\/h5>/i)?.[1] || '');
+    const link = [...card.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)]
+      .map(m => officialAgadoJobLink(m[1])).find(Boolean);
+    const titleMatch = card.match(/<div\s+class=["'][^"']*\bjob_title\b[^"']*["'][^>]*>[\s\S]*?<h([345])[^>]*>([\s\S]*?)<\/h\1>/i);
+    const title = plain(titleMatch?.[2] || '');
     if (!link || !title || /vpis v bazo iskalcev/i.test(title)) continue;
     const dateText = card.match(/<div\s+class=["']job_date["'][^>]*>\s*(\d{1,2}\.\d{1,2}\.\d{2,4})/i)?.[1] || '';
     const dateMatch = dateText.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
@@ -321,8 +331,8 @@ export function parseAgadoListings(html) {
     const location = plain(locationHtml.split(/<br\b/i)[0]);
     // Portal oglašuje tudi delo v tujini; DeloRadar prikazuje le Slovenijo.
     if (/(?:avstrij|nemčij|steiermark|oberosterreich|oberoesterreich|österreich|graz|wien|linz|kassel)/i.test(title + ' ' + locationHtml)) continue;
-    jobs.push({ id: 'agado:' + link[2], source: 'Agado', title, company: '', location,
-      date, deadline: '', url: link[1],
+    jobs.push({ id: 'agado:' + link.id, source: 'Agado', title, company: '', location,
+      date, deadline: '', url: link.url,
       jobCategory: plain(card.match(/<mark\b[^>]*>\s*Vrsta dela\s*<\/mark>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/i)?.[1] || '') });
   }
   return Array.from(new Map(jobs.map(j => [j.id, j])).values());
