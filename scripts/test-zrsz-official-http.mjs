@@ -36,7 +36,7 @@ const verify = await verifyZrszFreshLinks([first, newCandidate, mismatchCandidat
   previous, maxNewDetails: 2, delayMs: 0, client: {
     async detail(idp) {
       requested.push(idp);
-      return { idDelovnoMesto: idp, registerskaStevilka: idp === '3509312' ? 'RE91401' : 'WRONG999' };
+      return { idDelovnoMesto: idp, registerskaStevilka: idp === '3509312' ? 'RE91401' : 'RE99999' };
     },
   },
 });
@@ -92,4 +92,53 @@ const unknown = await verifyZrszAmbiguousLinks([ie], { listings: ambiguousListin
   maxNewDetails: 5, delayMs: 0,
   client: { async detail() { throw Error('IE samo po naslovu ne preverjamo'); } } });
 assert.equal(unknown.stats.attempted, 0, 'IE brez potrjene ujemajoče referenčne povezave ostane na iskalnem URL-ju');
+
+// Isti ID lahko označuje dva podobna dnevna zapisa. Potrdimo samo pravo
+// registrsko številko, brez podvojenih HTTP zahtev in napačnih URL-jev.
+const duplicateCandidate = { ...newCandidate, id: 'zrsz:RJ93014', reference: 'RJ93014' };
+const distinctCalls = [];
+const grouped = await verifyZrszFreshLinks([newCandidate, duplicateCandidate], {
+  previous: [], maxNewDetails: 1, delayMs: 0, client: { async detail(idp) {
+    distinctCalls.push(idp);
+    return { idDelovnoMesto: idp, registerskaStevilka: 'RE91401' };
+  } },
+});
+assert.deepEqual(distinctCalls, ['3509312'], 'Številčni kandidat se preveri enkrat');
+assert.equal(grouped.stats.verified, 1);
+assert.equal(grouped.stats.mismatched, 1);
+assert.equal(grouped.stats.repeatedCandidateIds, 1);
+assert.match(grouped.jobs[0].url, /idp=3509312/);
+assert.equal(grouped.jobs[1].zrszIdStatus, 'mismatch-detail');
+assert.equal(grouped.jobs[1].url, daily[0].url);
+
+// Manjkajoča registrska številka je napaka odgovora, ne trajna zavrnitev.
+const incomplete = await verifyZrszFreshLinks([newCandidate], {
+  previous: [], maxNewDetails: 1, delayMs: 0, client: {
+    async detail(idp) { return { idDelovnoMesto: idp }; },
+  },
+});
+assert.equal(incomplete.stats.errors, 1);
+assert.equal(incomplete.stats.mismatched, 0);
+assert.equal(incomplete.jobs[0].zrszIdStatus, 'matched-listing-pending-detail');
+const limitedCalls = [];
+const rateLimited = await verifyZrszFreshLinks([
+  newCandidate, mismatchCandidate, { ...newCandidate, id: 'zrsz:RE91403',
+    reference: 'RE91403', zrszIdCandidate: '3509317' },
+  { ...newCandidate, id: 'zrsz:RE91404',
+    reference: 'RE91404', zrszIdCandidate: '3509318' },
+], { previous: [], maxNewDetails: 4, delayMs: 0, client: {
+  async detail(idp) { limitedCalls.push(idp); throw Error('ZRSZ HTTP 429'); },
+} });
+assert.ok(rateLimited.stats.stoppedForErrors);
+assert.ok(limitedCalls.length <= 3,
+  'Ob omejitvi API ni dovoljen nov zahtevek po začetnih treh delavcih');
+const ambiguousIncomplete = await verifyZrszAmbiguousLinks(unresolved, {
+  listings: ambiguousListings, maxNewDetails: 1, delayMs: 0,
+  client: { async detail(idp) { return { idDelovnoMesto: idp }; } },
+});
+assert.equal(ambiguousIncomplete.stats.errors, 1);
+assert.equal(ambiguousIncomplete.stats.mismatched, 0);
+assert.ok(!ambiguousIncomplete.jobs[0].zrszCheckedIdps,
+  'Brez registrske številke ne ustvarjaj negativnega predpomnilnika');
+
 console.log('OK: uradni ZRSZ HTTP ID-ji, varno povezovanje in zaščita dvojnikov');

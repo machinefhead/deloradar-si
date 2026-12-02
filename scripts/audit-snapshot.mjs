@@ -98,7 +98,12 @@ if (process.argv.includes('--review')) {
     const key = prefix + ':' + (j.zrszIdStatus || 'missing') + ':' + (j.zrszIdCandidate ? 'candidate' : 'no-candidate');
     breakdown[key] = (breakdown[key] || 0) + 1;
   }
+  const pending = unlinked.filter(j => j.zrszIdStatus === 'matched-listing-pending-detail' &&
+    /^\d{6,10}$/.test(String(j.zrszIdCandidate)));
+  const uniquePending = new Set(pending.map(j => String(j.zrszIdCandidate)));
   console.log('ZRSZ AUDIT '+JSON.stringify({total:zrsz.length,direct:zrsz.filter(direct).length,unlinked:unlinked.length,breakdown,
+    pendingReferences: pending.length, uniquePendingIds: uniquePending.size,
+    sharedIdCandidates: pending.length - uniquePending.size,
     stats:snapshot.sources.find(s=>s.id==='zrsz')?.zrsz}));
   for (const s of snapshot.sources.filter(s=>['mjob','linkedin'].includes(s.id))) {
     console.log('PROGRESS '+JSON.stringify({id:s.id,count:s.count,progress:s.mjob || s.scanProgress}));

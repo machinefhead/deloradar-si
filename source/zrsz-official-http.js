@@ -165,29 +165,42 @@ export async function verifyZrszFreshLinks(jobs, {
   }
   const reused = attachZrszOfficialVerifiedLinks(jobs, confirmed);
   const updated = reused.jobs;
-  const pending = updated.filter(job => job.source === 'ZRSZ / PoiščiDelo' &&
+  // En številčni ID se lahko pojavi kot kandidat pri več referencah.
+  // Uradne podrobnosti preverimo samo enkrat in rezultat primerjamo z vsako.
+  const eligible = updated.filter(job => job.source === 'ZRSZ / PoiščiDelo' &&
     job.zrszIdStatus !== 'confirmed-detail' && job.zrszIdCandidateSource === 'ZRSZ listing' &&
     /^\d{6,10}$/.test(String(job.zrszIdCandidate)) &&
-    rejected.get(job.reference) !== String(job.zrszIdCandidate))
-    .slice(0, maxNewDetails);
+    rejected.get(job.reference) !== String(job.zrszIdCandidate));
+  const groups = new Map();
+  for (const job of eligible) {
+    const idp = String(job.zrszIdCandidate);
+    if (!groups.has(idp)) groups.set(idp, []);
+    groups.get(idp).push(job);
+  }
+  const queue = [...groups.entries()].slice(0, maxNewDetails);
   let position = 0, attempted = 0, matched = 0, mismatched = 0, errors = 0, stop = false;
   const failures = [];
   const verifiedNow = [];
   const mismatchedRefs = new Set(updated.filter(job => job.zrszIdStatus !== 'confirmed-detail' &&
     rejected.get(job.reference) === String(job.zrszIdCandidate)).map(job => job.reference));
   async function worker() {
-    while (!stop && position < pending.length) {
-      const job = pending[position++];
+    while (!stop && position < queue.length) {
+      const [idp, referencingJobs] = queue[position++];
       let failed = false;
       try {
-        const detail = await client.detail(job.zrszIdCandidate);
+        const detail = await client.detail(idp);
         const ref = String(detail?.registerskaStevilka || '').trim().toUpperCase();
-        if (ref === job.reference) {
-          verifiedNow.push({ reference: ref, idp: String(job.zrszIdCandidate) });
-          matched++;
-        } else {
-          mismatchedRefs.add(job.reference);
-          mismatched++;
+        if (!/^[A-Z]{2}\d{5,}$/.test(ref)) {
+          throw Error('ZRSZ: uradne podrobnosti nimajo veljavne registrske številke');
+        }
+        for (const job of referencingJobs) {
+          if (ref === job.reference) {
+            verifiedNow.push({ reference: ref, idp });
+            matched++;
+          } else {
+            mismatchedRefs.add(job.reference);
+            mismatched++;
+          }
         }
       } catch (error) {
         errors++;
@@ -203,11 +216,13 @@ export async function verifyZrszFreshLinks(jobs, {
       if (delayMs && !stop) await new Promise(resolve => setTimeout(resolve, delayMs));
     }
   }
-  await Promise.all(Array.from({ length: Math.min(3, pending.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
   const withNewLinks = attachZrszOfficialVerifiedLinks(updated, verifiedNow);
   return { jobs: withNewLinks.jobs.map(job => mismatchedRefs.has(job.reference)
     ? { ...job, zrszIdStatus: 'mismatch-detail' } : job),
-  stats: { cached: reused.stats.attached, candidates: pending.length, attempted, verified: matched,
+  stats: { cached: reused.stats.attached, candidates: queue.length,
+    pendingJobs: eligible.length, uniqueCandidates: groups.size,
+    repeatedCandidateIds: eligible.length - groups.size, attempted, verified: matched,
     mismatched, errors, stoppedForErrors: stop } };
 }
 
@@ -272,16 +287,21 @@ export async function verifyZrszAmbiguousLinks(jobs, {
       let failed = false;
       try {
         const detail = await client.detail(idp);
-        const ref = String(detail.registerskaStevilka || '').trim().toUpperCase();
+        const ref = String(detail?.registerskaStevilka || '').trim().toUpperCase();
+        if (!/^[A-Z]{2}\d{5,}$/.test(ref)) {
+          throw Error('ZRSZ: uradne podrobnosti nimajo veljavne registrske številke');
+        }
         if (refs.has(ref)) { matches.push({ reference: ref, idp }); verified++; }
         else mismatched++;
         for (const candidateRef of refs) if (candidateRef !== ref) {
           if (!newChecked.has(candidateRef)) newChecked.set(candidateRef, new Set());
           newChecked.get(candidateRef).add(idp);
         }
-      } catch {
+      } catch (error) {
         failed = true;
         errors++;
+        if (/(?:^|\D)(?:401|403|429|451)(?:\D|$)|robots|rate.limit/i.test(
+          String(error?.message || error))) stop = true;
       }
       recentErrors.push(failed);
       if (recentErrors.length > 20) recentErrors.shift();
