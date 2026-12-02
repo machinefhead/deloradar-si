@@ -170,9 +170,11 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   const repairQueue = [...legacyMissingLocation].filter(url =>
     byUrl.has(url) && !freshRequests.has(url) &&
     !Object.hasOwn(locationRechecked, url)).slice(0, repairBudget);
-  let locationResolved = 0, locationFailed = 0;
-  for (let start = 0; start < repairQueue.length; start += 3) {
+  let locationResolved = 0, locationFailed = 0, locationAttempted = 0;
+  let locationStoppedForThrottle = false;
+  for (let start = 0; start < repairQueue.length && !locationStoppedForThrottle; start += 3) {
     const batch = repairQueue.slice(start, start + 3);
+    locationAttempted += batch.length;
     const results = await Promise.allSettled(batch.map(async url => {
       const html = await fetchText(url, 180_000);
       return parseLinkedinPosting(html, url, now);
@@ -181,8 +183,13 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
       const url = batch[i], outcome = results[i];
       if (outcome.status === 'rejected') {
         locationFailed++;
-        console.warn('DeloRadar: dopolnitev LinkedIn kraja ni uspela: ' +
-          String(outcome.reason?.message || outcome.reason));
+        const message = String(outcome.reason?.message || outcome.reason);
+        console.warn('DeloRadar: dopolnitev LinkedIn kraja ni uspela: ' + message);
+        // Ob prepovedi ali omejitvi števila zahtevkov ne odpremo naslednje skupine.
+        // Zaključijo se lahko samo do trije že začeti zahtevki.
+        if (/(?:^|\D)(?:401|403|429|451)(?:\D|$)|robots|rate.limit/i.test(message)) {
+          locationStoppedForThrottle = true;
+        }
         continue;
       }
       locationRechecked[url] = checked[url];
@@ -199,8 +206,9 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   const progress = { checked: Object.keys(checked).length, total: candidates.length,
     pending: candidates.length - Object.keys(checked).length, requested: pending.length,
     successful, errors, expiredFromCache: staleFromCache.length,
-    locationRechecked: repairQueue.length - locationFailed, locationResolved,
-    locationFailed, locationMissing: [...jobsById.values()]
+    locationRechecked: locationAttempted - locationFailed, locationResolved,
+    locationFailed, locationAttempted, locationStoppedForThrottle,
+    locationMissing: [...jobsById.values()]
       .filter(job => !String(job.location || '').trim()).length };
   console.log(`DeloRadar: LinkedIn prek javnega JSON-LD: ${jobsById.size} oglasov, ` +
     `pregledanih ${progress.checked}/${progress.total} kandidatov; HTTP ${successful} uspešnih, ${errors} napak.`);

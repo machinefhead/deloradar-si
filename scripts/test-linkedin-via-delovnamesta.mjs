@@ -167,4 +167,31 @@ assert.equal(noBudget.progress.locationRechecked, 0);
 assert.equal(failureCalls.length, 3,
   'Ničelna kvota ne sme povzročiti HTTP zahtevkov do posameznih oglasov');
 
+
+// HTTP 429 ustavi naslednje skupine dodatnih zahtevkov; poročilo šteje
+// dejansko začete, ne samo načrtovanih preverjanj.
+const limitedUrls = Array.from({ length: 5 }, (_, i) =>
+  'https://delovnamesta.si/zaposlitev/omejitev-' + String(100000 + i));
+const limitedSitemap = '<urlset>' + limitedUrls.map(url =>
+  '<url><loc>' + url + '</loc><lastmod>2026-11-26</lastmod></url>').join('') + '</urlset>';
+const limitedOld = limitedUrls.map((viaUrl, i) => ({
+  ...noCityOld, viaUrl, id: 'linkedin:' + String(4494999236 + i),
+}));
+const limitedChecked = Object.fromEntries(limitedUrls.map(url => [url, '2026-11-26']));
+const limitedCalls = [];
+const limitedLoc = await getLinkedinViaDelovnaMesta({
+  previous: limitedOld, previousState: limitedChecked, maxScan: 8,
+  now: '2026-12-01', fetchText: async url => {
+    limitedCalls.push(url);
+    if (url.endsWith('sitemap.xml')) return limitedSitemap;
+    throw Error('HTTP 429: preveč zahtevkov');
+  },
+});
+assert.equal(limitedLoc.progress.locationAttempted, 3);
+assert.equal(limitedLoc.progress.locationFailed, 3);
+assert.equal(limitedLoc.progress.locationRechecked, 0);
+assert.equal(limitedLoc.progress.locationStoppedForThrottle, true);
+assert.equal(limitedCalls.length, 4, 'Po prvi omejitvi ni novih zahtevkov');
+assert.equal(limitedLoc.jobs.length, 5, 'Ob omejitvi obdrži že objavljene oglase');
+
 console.log('LinkedIn prek DelovnaMesta.si: JSON-LD, izvirni URL, država, rok in predpomnilnik uspešni.');
