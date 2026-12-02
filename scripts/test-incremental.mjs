@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot } from '../source/incremental.js';
+import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
 import { A1_SOURCE, A1_URL } from '../source/a1.js';
 import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
 import { T2_SOURCE, T2_URL } from '../source/t2.js';
+import { NOVARTIS_SOURCE, NOVARTIS_URL } from '../source/novartis.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -114,4 +115,28 @@ assert.deepEqual(t2Merged.lastUpdatedSources, ['t2']);
 assert.equal(t2Merged.lastFullCheckedAt, previous.checkedAt);
 assert.throws(() => mergeT2Snapshot(t2Base, { jobs: [{ ...t2Job, url: 'https://invalid.example/' }],
   progress: { checked: 1, total: 1 } }), /neveljaven/);
+
+const novartisJob = {
+  id: 'novartis:10087737', reference: 'REQ-10087737', source: NOVARTIS_SOURCE,
+  title: 'Laboratorijski analitik II', company: 'Novartis', location: 'Ljubljana',
+  description: 'Skrb za analizo vzorcev ter zagotavljanje skladnosti z dobrimi laboratorijskimi praksami.',
+  jobCategory: 'Quality', deadline: '', date: '2026-09-14T00:00:00.000Z',
+  url: 'https://www.novartis.com/si-sl/careers/career-search/job/details/req-10087737-laboratorijski-analitik-ii-qc-analyst-ii',
+};
+const novartisMerged = mergeNovartisSnapshot(t2Merged,
+  { jobs: [novartisJob], progress: { checked: 1, total: 71, pending: true } },
+  '2026-12-02T18:00:00Z');
+assert.equal(novartisMerged.sources.length, t2Merged.sources.length + 1);
+assert.equal(novartisMerged.jobs.length, t2Merged.jobs.length + 1);
+assert.equal(novartisMerged.sources.find(s => s.id === 'novartis').count, 1);
+assert.equal(novartisMerged.sources.find(s => s.id === 'novartis').url, NOVARTIS_URL);
+assert.equal(novartisMerged.sources.find(s => s.id === 'novartis').novartis.total, 71);
+assert.deepEqual(novartisMerged.lastUpdatedSources, ['novartis']);
+assert.equal(novartisMerged.lastFullCheckedAt, t2Merged.lastFullCheckedAt,
+  'Zadnji celotni zajem ostane ohranjen');
+assert.deepEqual(novartisMerged.jobs.slice(0, -1), t2Merged.jobs);
+assert.throws(() => mergeNovartisSnapshot(t2Merged,
+  { jobs: [{ ...novartisJob, url: 'https://evil.example/req-10087737' }],
+    progress: { checked: 1, total: 71 } }), /neveljaven/);
+
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');

@@ -6,6 +6,7 @@ import { TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { A1_SOURCE, A1_URL } from './a1.js';
 import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { T2_SOURCE, T2_URL } from './t2.js';
+import { NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -92,4 +93,14 @@ export function mergeT2Snapshot(baseline, result, now = new Date().toISOString()
   return mergeSourceSnapshot(baseline, result, { id: 't2', name: T2_SOURCE, url: T2_URL,
     plannedNames: [], validate: job => /^t2:prosto-delovno-mesto-[a-z0-9-]{8,100}$/.test(job.id) &&
       job.url === `https://www.t-2.net/${job.id.slice(3)}` }, now);
+}
+
+export function mergeNovartisSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, {
+    id: 'novartis', name: NOVARTIS_SOURCE, url: NOVARTIS_URL,
+    plannedNames: ['Novartis', 'Novartis Slovenija'],
+    validate: job => /^novartis:\d{6,12}$/.test(job.id) &&
+      /^https:\/\/www\.novartis\.com\/si-sl\/careers\/career-search\/job\/details\/req-\d{6,12}-[a-z0-9-]+\/?$/i.test(job.url) &&
+      job.url.match(/\/req-(\d{6,12})-/i)?.[1] === job.id.slice(9),
+  }, now);
 }
