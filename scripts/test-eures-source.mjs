@@ -130,4 +130,50 @@ assert.equal(scanThree.output.jobs.length, 3);
 assert.equal(scanThree.calls.length, 1, 'Ko so vsi potrjeni, zadostuje en iskalni zahtevek');
 assert.equal(scanThree.output.stats.candidates, 0);
 
+
+// Preverjeni, vendar zaradi podvajanja z MojeDelo izločeni ID-ji ne smejo
+// vsakič znova zavzeti kvote, kar je v prejšnjem uvozniku ustavilo napredek.
+const externalDuplicate = { source: 'MojeDelo.com', title: 'Novo delo 1',
+  company: 'Delodajalec', id: 'mojedelo:123', url: 'https://www.mojedelo.com/oglas/example/123' };
+async function scanWithExternal(previous = [], previousCheckedAt = {}) {
+  const calls = [];
+  const output = await fetchEuresAdditional({
+    pages: 1, pageSize: 3, maxDetails: 2, pauseMs: 0, now: scanNow,
+    existingJobs: [externalDuplicate, ...previous], previousCheckedAt,
+    fetchImpl: async (url, opts) => {
+      calls.push(url);
+      const isSearch = url.endsWith('/jv-search/search');
+      const detailId = isSearch ? '' : decodeURIComponent(url.split('/jv/id/')[1].split('?')[0]);
+      const data = isSearch ? { jvs: searchBatch, numberRecords: 3 } : detailById[detailId];
+      return new Response(JSON.stringify(data), { status: 200,
+        headers: { 'content-type': 'application/json' } });
+    },
+  });
+  return { output, calls };
+}
+const externalOne = await scanWithExternal();
+assert.equal(externalOne.output.jobs.length, 1, 'Prvi EURES ID je potrjen, a že objavljen pri MojeDelo');
+assert.equal(Object.keys(externalOne.output.checkedAt).length, 2,
+  'Evidenca mora vključevati tako objavljen kot zavrnjen ID');
+const externalTwo = await scanWithExternal(externalOne.output.jobs, externalOne.output.checkedAt);
+assert.equal(externalTwo.output.jobs.length, 2,
+  'Drugi zajem nadaljuje pri tretjem ID, namesto da ponovno bere dvojnika');
+assert.equal(externalTwo.output.stats.skippedPreviouslyChecked, 1);
+assert.deepEqual(externalTwo.calls.slice(1).map(url => decodeURIComponent(
+  url.split('/jv/id/')[1].split('?')[0])), [searchBatch[2].id]);
+const externalThree = await scanWithExternal(externalTwo.output.jobs, externalTwo.output.checkedAt);
+assert.equal(externalThree.output.stats.candidates, 0);
+assert.equal(externalThree.calls.length, 1);
+const oldTime = new Date(scanNow - 8 * 86400_000).toISOString();
+assert.equal(planEuresDetails(searchBatch, [externalDuplicate], 2, scanNow,
+  14 * 86400_000, { [searchBatch[0].id]: oldTime }).stats.suppressedRecentlyChecked, 0,
+  'Po 7 dneh se kandidat sme znova preveriti');
+const blockedEures = await assert.rejects(fetchEuresAdditional({
+  pages: 1, pageSize: 1, maxDetails: 1, now: scanNow, pauseMs: 0,
+  fetchImpl: async url => new Response(url.endsWith('/jv-search/search') ?
+    JSON.stringify({ numberRecords: 1, jvs: [searchBatch[0]] }) : 'rate limited',
+    { status: url.endsWith('/jv-search/search') ? 200 : 429,
+      headers: { 'content-type': 'application/json' } }),
+}), /nepopoln zajem/);
+
 console.log('EURES: dodatni oglasi in deduplikacija OK');
