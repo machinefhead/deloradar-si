@@ -61,8 +61,8 @@ assert.equal(result.title, 'Raziskovalec 1');
 assert.throws(() => parseNovartisDetail(detail(2), initial.items[0], Date.parse(now)), /ID/);
 assert.equal(parseNovartisDetail(detail(1).replace('2026-12-30', '2026-11-25'),
   initial.items[0], Date.parse(now)), null);
-assert.throws(() => parseNovartisDetail(detail(1).replace('izvaja znanstvene analize, vodi strokovne preglede in zagotavlja', 'izvaja'),
-  initial.items[0], Date.parse(now)), /nepopoln/);
+assert.throws(() => parseNovartisDetail(detail(1).replace(/"description":"[^"]*"/,
+  '"description":"kratek opis"'), initial.items[0], Date.parse(now)), /nepopoln/);
 
 async function pass(previous = [], maxDetails = 2) {
   const calls = [];
