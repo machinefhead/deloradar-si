@@ -466,9 +466,9 @@ export const page = String.raw`<!doctype html>
       function localDateTime(date){return new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(date)}
       function nextPlannedCapture(now){
         var next=new Date(now.getTime());
-        next.setUTCHours(5,17,0,0);
-        if(next.getTime()<=now.getTime())next.setUTCHours(17,17,0,0);
-        if(next.getTime()<=now.getTime()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,17,0,0)}
+        next.setUTCHours(5,23,0,0);
+        if(next.getTime()<=now.getTime())next.setUTCHours(17,23,0,0);
+        if(next.getTime()<=now.getTime()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,23,0,0)}
         return next;
       }
       function updateNextCapture(){
