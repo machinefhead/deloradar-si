@@ -29,6 +29,7 @@ on:
           - a1
           - petrol
           - t2
+          - novartis
       mjob_limit:
         description: 'Največ Mjob podrobnosti na zagon (1–50)'
         required: true
@@ -68,13 +69,15 @@ jobs:
       - name: Preveri kodo
         run: npm test
       - name: Pripravi samo videz iz zadnjega javnega posnetka
-        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
+        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]') && !contains(github.event.head_commit.message, '[import:novartis]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
         run: npm run build:ui
       - name: Ciljno preveri in objavi samo izbrani novi vir
-        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && (contains(github.event.head_commit.message, '[import:mjob]') || contains(github.event.head_commit.message, '[import:krka]') || contains(github.event.head_commit.message, '[import:telekom]') || contains(github.event.head_commit.message, '[import:a1]') || contains(github.event.head_commit.message, '[import:petrol]') || contains(github.event.head_commit.message, '[import:t2]'))) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'incremental')
+        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && (contains(github.event.head_commit.message, '[import:mjob]') || contains(github.event.head_commit.message, '[import:krka]') || contains(github.event.head_commit.message, '[import:telekom]') || contains(github.event.head_commit.message, '[import:a1]') || contains(github.event.head_commit.message, '[import:petrol]') || contains(github.event.head_commit.message, '[import:t2]') || contains(github.event.head_commit.message, '[import:novartis]'))) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'incremental')
         env:
-          INCREMENTAL_SOURCE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[import:t2]') && 't2' || contains(github.event.head_commit.message, '[import:petrol]') && 'petrol' || contains(github.event.head_commit.message, '[import:a1]') && 'a1' || contains(github.event.head_commit.message, '[import:telekom]') && 'telekom' || contains(github.event.head_commit.message, '[import:krka]') && 'krka' || 'mjob') || inputs.source_id }}
+          INCREMENTAL_SOURCE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[import:novartis]') && 'novartis' || contains(github.event.head_commit.message, '[import:t2]') && 't2' || contains(github.event.head_commit.message, '[import:petrol]') && 'petrol' || contains(github.event.head_commit.message, '[import:a1]') && 'a1' || contains(github.event.head_commit.message, '[import:telekom]') && 'telekom' || contains(github.event.head_commit.message, '[import:krka]') && 'krka' || 'mjob') || inputs.source_id }}
           MJOB_NEW_LIMIT: ${{ github.event_name == 'push' && '12' || inputs.mjob_limit }}
+          NOVARTIS_MAX_DETAILS: '8'
+          NOVARTIS_MAX_PAGES: '10'
         run: npm run build:incremental
       - name: Ciljno potrdi samo ZRSZ povezave brez novega zajema oglasov
         if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'zrsz_links')
@@ -97,6 +100,7 @@ jobs:
           DETAIL_WHC_LIMIT: '24'
           LINKEDIN_DM_SCAN_LIMIT: '480'
           MJOB_NEW_LIMIT: '12'
+          NOVARTIS_MAX_DETAILS: '8'
         run: npm run build
       - name: Preveri dejansko stran in deljive povezave
         run: node scripts/test-browser.mjs
