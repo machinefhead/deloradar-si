@@ -38,6 +38,25 @@ assert.equal(parseLinkedinPosting(posting({ ...linkedIn, jobLocation: { address:
 assert.equal(parseLinkedinPosting(posting({ ...linkedIn, url: 'http://si.linkedin.com/jobs/view/4494999236' }), itemOne), null);
 assert.equal(parseLinkedinPosting(posting({ ...linkedIn, url: 'https://evil.example/jobs/view/4494999236' }), itemOne), null);
 
+
+const withoutCity = parseLinkedinPosting(posting({ ...linkedIn,
+  jobLocation: { address: { addressCountry: 'SI' } } }), itemOne, '2026-11-26');
+assert.equal(withoutCity.location, 'Slovenija (kraj ni naveden)');
+const remoteOnly = parseLinkedinPosting(posting({ ...linkedIn,
+  jobLocation: null, jobLocationType: 'TELECOMMUTE',
+  applicantLocationRequirements: { address: { addressCountry: 'SI' } },
+}), itemOne, '2026-11-26');
+assert.equal(remoteOnly.location, 'Delo na daljavo (Slovenija)');
+const eligibleOnly = parseLinkedinPosting(posting({ ...linkedIn,
+  jobLocation: null, jobLocationType: undefined,
+  applicantLocationRequirements: { address: { addressCountry: 'SI' } },
+}), itemOne, '2026-11-26');
+assert.equal(eligibleOnly.location, '', 'Iz upravičenosti do prijave ne sklepaj na kraj dela');
+assert.equal(parseLinkedinPosting(posting({ ...linkedIn,
+  jobLocation: { address: { addressCountry: 'DE' } },
+  applicantLocationRequirements: null,
+}), itemOne, '2026-11-26'), null, 'Tujih del brez slovenske lokacije ne dodajaj');
+
 const requested = [];
 const fetchText = async url => {
   requested.push(url);
@@ -65,4 +84,19 @@ const third = await getLinkedinViaDelovnaMesta({
 });
 assert.equal(third.jobs.length, 1);
 assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml']);
+
+// Oglas lahko poteče, čeprav sitemap ne spremeni lastmod.
+// Tak oglas ne sme ostati v naslednjem celotnem zajemu iz predpomnilnika.
+requested.length = 0;
+const afterDeadline = await getLinkedinViaDelovnaMesta({
+  previous: third.jobs, previousState: third.state, maxScan: 1,
+  fetchText, now: '2026-12-11',
+});
+assert.equal(afterDeadline.jobs.length, 0, 'Pretečenega LinkedIn oglasa ne ohranjaj v predpomnilniku');
+assert.equal(afterDeadline.progress.expiredFromCache, 1);
+assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml'],
+  'Preverjanje poteka roka ne zahteva novih strani portala');
+await assert.rejects(getLinkedinViaDelovnaMesta({
+  previous: [], previousState: {}, fetchText, now: '2026-not-a-date',
+}), /neveljaven datum/);
 console.log('LinkedIn prek DelovnaMesta.si: JSON-LD, izvirni URL, država, rok in predpomnilnik uspešni.');
