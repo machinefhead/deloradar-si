@@ -21,6 +21,9 @@ jobs:
         run: npm test
       - name: Preveri videz z zadnjim javnim posnetkom brez obiska portalov
         run: npm run build:ui
+      - name: Revizija obstoječega posnetka brez omrežnih zahtevkov
+        if: contains(github.event.pull_request.title, '[audit:snapshot]')
+        run: node scripts/audit-snapshot.mjs dist/jobs.json --review
       - name: Preveri novi Mjob v GitHub okolju (samo tri podrobnosti)
         if: contains(github.event.pull_request.title, '[import:mjob]')
         env:

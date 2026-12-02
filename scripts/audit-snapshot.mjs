@@ -85,3 +85,32 @@ if (summary.duplicateIds > 0 || orphanSources.size || [...duplicateGroupCounts.v
   process.exitCode = 1;
   console.error('Neveljavni ali nepopolni identifikatorji dvojnikov');
 }
+
+
+// Izključno revizija že zbranega posnetka, brez omrežnih zahtevkov.
+if (process.argv.includes('--review')) {
+  const zrsz = jobs.filter(j => j.source === 'ZRSZ / PoiščiDelo');
+  const direct = j => /^https:\/\/www\.ess\.gov\.si\//.test(j.url || '') && /[?&]idp=\d{6,10}(?:\/|&|#|$)/.test(j.url || '');
+  const unlinked = zrsz.filter(j => !direct(j));
+  const breakdown = {};
+  for (const j of unlinked) {
+    const prefix = String(j.reference || '').match(/^[A-Z]+/i)?.[0] || 'unknown';
+    const key = prefix + ':' + (j.zrszIdStatus || 'missing') + ':' + (j.zrszIdCandidate ? 'candidate' : 'no-candidate');
+    breakdown[key] = (breakdown[key] || 0) + 1;
+  }
+  console.log('ZRSZ AUDIT '+JSON.stringify({total:zrsz.length,direct:zrsz.filter(direct).length,unlinked:unlinked.length,breakdown,
+    stats:snapshot.sources.find(s=>s.id==='zrsz')?.zrsz}));
+  for (const s of snapshot.sources.filter(s=>['mjob','linkedin'].includes(s.id))) {
+    console.log('PROGRESS '+JSON.stringify({id:s.id,count:s.count,progress:s.mjob || s.scanProgress}));
+  }
+  for (const s of snapshot.sources.filter(s=>s.id==='workable_laundryheap'||s.id==='smart_coface'||(s.count>0&&s.notProvenDuplicate===0))) {
+    for (const job of jobs.filter(j=>j.source===s.name)) {
+      const pairs=jobs.filter(j=>j.id!==job.id&&j.source!==job.source&&
+        (j.url===job.url||job.duplicateGroup&&j.duplicateGroup===job.duplicateGroup));
+      const fields=j=>({source:j.source,title:j.title,company:j.company,location:j.location,date:j.date,deadline:j.deadline,url:j.url,
+        descriptionLength:String(j.description||'').trim().length});
+      console.log('OVERLAP REVIEW '+JSON.stringify({job:fields(job),pairs:pairs.map(j=>({...fields(j),sameUrl:j.url===job.url,
+        sameDescription:!!job.description&&normalize(j.description)===normalize(job.description)}))}));
+    }
+  }
+}

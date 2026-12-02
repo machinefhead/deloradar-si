@@ -85,9 +85,9 @@ export const page = String.raw`<!doctype html>
     .sourceshead,.sourceitem{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
     .sourceshead{padding:5px 0 9px;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
     .sourceshead span:last-child{text-align:right}
-    .sourceslist .sourceitem{margin:0;padding:9px 0}
+    .sourceslist .sourceitem{margin:0;padding:3px 0}
     .sourceitem .name{min-width:0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
-    .sourceitem .pill{justify-self:end;min-width:47px;text-align:center;white-space:nowrap;padding:5px 8px;font-size:11px;font-variant-numeric:tabular-nums}
+    .sourceitem .pill{justify-self:end;min-width:47px;text-align:center;white-space:nowrap;padding:3px 7px;font-size:11px;font-variant-numeric:tabular-nums}
     .sourceinsights{margin-top:13px;border-top:1px solid var(--line);padding-top:11px;color:var(--muted)}
     .sourceinsights>summary{cursor:pointer;font-size:12px;font-weight:750;line-height:1.5;list-style:revert}
     .sourceinsights-body{font-size:11px;line-height:1.55;padding-top:9px;overflow-wrap:anywhere}
@@ -466,10 +466,12 @@ export const page = String.raw`<!doctype html>
       function sourceRender(){
         var zrszJobs=jobs.filter(function(j){return j.source==='ZRSZ / PoiščiDelo'});
         var zrszDirect=zrszJobs.filter(function(j){return /^https:\/\/www\.ess\.gov\.si\//.test(String(j.url||''))&&/[?&]idp=\d{6,10}(?:\/|&|#|$)/.test(String(j.url||''))}).length;
-        $('sourceStatus').innerHTML='<div class="sourceshead"><span>Vir</span><span>Oglasi</span></div>'+sources.slice().sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name,'sl')}).map(function(s){
+        $('sourceStatus').innerHTML='<div class="sourceshead"><span>Vir</span><span>Oglasi</span></div>'+sources.filter(function(s){return s.status!=='live'||s.count>0}).sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name,'sl')}).map(function(s){
           var statusText=s.status==='live'?s.count+' oglasov':s.status==='stale'?s.count+' ohranjenih oglasov – zadnji zajem ni uspel':'Ni odziva';
           return '<div class="sourceitem"><a class="name" target="_blank" rel="noopener noreferrer" href="'+safe(s.url)+'">'+safe(s.name)+' ↗</a><span class="pill '+(s.status!=='live'?'err':'')+'" aria-label="'+safe(statusText)+'" title="'+safe(statusText)+'">'+(s.status==='live'||s.status==='stale'?s.count.toLocaleString('sl-SI'):'—')+'</span></div>'; }).join('');
         var insights=[];
+        var emptyCount=sources.filter(function(s){return s.status==='live'&&s.count===0}).length;
+        if(emptyCount)insights.push('<p>Uspešno preverjeni viri brez oglasov: '+emptyCount+' (skriti v seznamu).</p>');
         var unavailable=sources.filter(function(s){return s.status!=='live'});
         if(unavailable.length)insights.push('<p><strong>Neosveženi viri:</strong></p><ul>'+unavailable.map(function(s){return '<li>'+safe(s.name)+': '+s.count+' ohranjenih oglasov · '+(s.lastSuccessAt?'zadnji uspešni zajem '+safe(new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(s.lastSuccessAt))):'brez potrjenega zajema')+' · '+(s.lastAttempts||1)+' poskus(a)</li>'}).join('')+'</ul>');
         var duplicateSources=sources.filter(function(s){return s.likelyDuplicates>0}).sort(function(a,b){return b.likelyDuplicates-a.likelyDuplicates});

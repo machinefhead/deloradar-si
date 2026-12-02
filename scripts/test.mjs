@@ -130,7 +130,7 @@ assert.match(page, /<details class="sourcedetails" id="sourceDetails"><summary i
 assert.doesNotMatch(page, /<details class="sourcedetails" id="sourceDetails"\s+open/, 'Seznam povezanih virov ne sme biti privzeto odprt');
 assert.doesNotMatch(page, /this\.open\?'Skrij povezane vire':'Prikaži povezane vire'/, 'Veliki gumb in zastareli napis za razpiranje virov se ne smeta vrniti');
 assert.match(page, /<div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav<\/div><details class="sourcedetails"/, 'Stanje virov je v prejšnjem uokvirjenem panelu');
-assert.match(page, /\.sourceslist \.sourceitem\{margin:0;padding:9px 0\}/, 'Seznam virov ne sme imeti ločilnih črt');
+assert.match(page, /\.sourceslist \.sourceitem\{margin:0;padding:3px 0\}/, 'Seznam virov ne sme imeti ločilnih črt');
 assert.match(page, /Zadnji celotni zajem: —/, 'V glavi mora biti samo datum zadnjega celotnega zajema');
 assert.doesNotMatch(page, /Zadnji ciljni zajem/, 'Ciljni zajemi ne smejo biti izpisani v glavi');
 assert.match(page, /\.sourceslist\{[^}]*max-height:none;overflow:visible\}/, 'Odprt seznam virov ne sme imeti notranjega drsnika');
@@ -139,7 +139,7 @@ assert.match(page, /\.sidebar>\.sourcespanel\{display:block\}/, 'Panel virov mor
 assert.doesNotMatch(page, /Za ta iskalnika še nimamo samodejnega izvoza/, 'Ko EURES priključimo, ne sme ostati zastarelo navodilo');
 assert.doesNotMatch(page, /id="showCatalog"|id="topSources"|function showSources\(/, 'Odvečna gumba za prikaz istih povezav morata biti odstranjena');
 assert.doesNotMatch(page, /sidebar\.sources-open/, 'Seznam virov ne sme zahtevati dodatne mobilne navigacije');
-assert.match(script, /sources\.slice\(\)\.sort\(function\(a,b\)\{return b\.count-a\.count/, 'Seznam virov naj bo razvrščen po količini oglasov');
+assert.match(script, /sources\.filter\(function\(s\)\{return s\.status!=='live'\|\|s\.count>0\}\)\.sort\(function\(a,b\)\{return b\.count-a\.count/, 'Seznam virov naj bo razvrščen po količini oglasov');
 assert.doesNotMatch(page, /Več oglasov na velikih portalih/, 'Povezana portala se ne smeta prikazovati kot nepovezana');
 assert.doesNotMatch(page, /class="quicklinks"/, 'Podvojene hitre povezave niso več potrebne');
 assert.match(page, /ZRSZ oznaka: '\+safe\(j\.reference\)/, 'ZRSZ referenca mora biti vidna, ker JSON nima neposrednih URL-jev posameznih oglasov');
@@ -237,6 +237,20 @@ assert.match(sourceElements.get('sourceStatus').innerHTML, /25 ohranjenih oglaso
 assert.match(sourceElements.get('notice').innerHTML, /Ohranjenih je 25/);
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /zadnji uspešni zajem/);
 assert.equal(sourceElements.get('sourcesNum').textContent, 3);
+sourceContext.sources.push(
+  {id:'empty',name:'PRAZEN VIR',status:'live',count:0},
+  {id:'failed',name:'NEDOSEGLJIV VIR',status:'error',count:0},
+  {id:'staleempty',name:'NEOSVEŽEN PRAZEN',status:'stale',count:0}
+);
+sourceContext.sourceRender();
+assert.doesNotMatch(sourceElements.get('sourceStatus').innerHTML,/PRAZEN VIR/);
+assert.match(sourceElements.get('sourceStatus').innerHTML,/NEDOSEGLJIV VIR/);
+assert.match(sourceElements.get('sourceStatus').innerHTML,/NEOSVEŽEN PRAZEN/);
+assert.equal(sourceElements.get('sourcesNum').textContent,6);
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/brez oglasov: 1/);
+sourceContext.sources[3].count=2;
+sourceContext.sourceRender();
+assert.match(sourceElements.get('sourceStatus').innerHTML,/PRAZEN VIR/);
 const linkContext = {};
 runInNewContext(extract('function slugForJob(', 'function load('), linkContext);
 const fixtureExportJobs = [
