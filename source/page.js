@@ -786,7 +786,7 @@ export const page = String.raw`<!doctype html>
       function load(){
         if(offline){$('refresh').disabled=true;$('refresh').textContent='↻   Nalagam posnetek …'}
         $('progress').style.display='block';
-        (offline?Promise.resolve(window.__DELORADAR_OFFLINE_DATA__):fetch((window.__DELORADAR_DATA_URL__||'./jobs.json')+'?v='+Date.now(),{cache:'no-store',headers:{accept:'application/json'}}).then(function(r){if(!r.ok)throw Error('Strežnik ni dosegljiv');return r.json()})).then(function(data){
+        (offline?Promise.resolve(window.__DELORADAR_OFFLINE_DATA__):fetch((window.__DELORADAR_DATA_URL__||'./jobs.json'),{cache:'no-cache',headers:{accept:'application/json'}}).then(function(r){if(!r.ok)throw Error('Strežnik ni dosegljiv');return r.json()})).then(function(data){
           jobs=(data.jobs||[]).map(function(j){var link=resolvedLink(j);return link===j.url?j:Object.assign({},j,{url:link})});sources=data.sources||[];planned=(data.planned||[]).filter(function(s){return s.name!=='Careerjet'});checkedAt=data.checkedAt||'';captureMode=data.captureMode||'full';lastFullCheckedAt=data.lastFullCheckedAt||'';
           indexDuplicateGroups();updateStats();
           configureMulti('sourceFilter',sources.map(function(s){return s.name}),'Vsi portali');

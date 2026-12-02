@@ -12,6 +12,10 @@ assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[c
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 import { page } from '../source/page.js';
 assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
+assert.match(page, /cache:'no-cache'/,
+  'Oglase osveži s ponovnim preverjanjem predpomnilnika');
+assert.doesNotMatch(page, /\?v='\+Date\.now\(\)/,
+  'Vsako odpiranje ne sme siliti v prenos velikega JSON z novim naslovom');
 assert.doesNotMatch(page, /Povezujem se s portali|Pozor: .*zadnji zajem ni uspel/,
   'Stran ne sme zavajajoče navajati povezovanja z vsemi portali ali vsiljevati opozorila');
 assert.match(page, /class="sourceinsights capture-details" id="sourceInsights"/,
