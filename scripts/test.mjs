@@ -200,15 +200,15 @@ const extract = (start, end) => {
 assert.doesNotMatch(page, /id="viri"|id="planned"|<footer class="bottom"|Še nepovezani viri/, 'Spodnji katalog in besedilo sta odstranjena');
 assert.doesNotMatch(script, /\$\('planned'\)\.innerHTML/, 'Ne piši v odstranjen element');
 assert.match(page, /Samodejni celotni zajem vsakih 12 ur/);
-assert.match(workflow, /cron: '17 5,17 \* \* \*'/);
+assert.match(workflow, /cron: '23 5,17 \* \* \*'/);
 assert.match(workflow, /if: github\.event_name == 'schedule' \|\|/);
 const scheduleContext = {};
 runInNewContext(extract('function nextPlannedCapture(', 'function updateNextCapture('), scheduleContext);
 for (const [now, expected] of [
-  ['2026-12-02T05:16:59Z','2026-12-02T05:17:00.000Z'],
-  ['2026-12-02T05:17:00Z','2026-12-02T17:17:00.000Z'],
-  ['2026-12-02T17:17:00Z','2026-12-03T05:17:00.000Z'],
-  ['2027-03-28T01:00:00Z','2027-03-28T05:17:00.000Z']
+  ['2026-12-02T05:22:59Z','2026-12-02T05:23:00.000Z'],
+  ['2026-12-02T05:23:00Z','2026-12-02T17:23:00.000Z'],
+  ['2026-12-02T17:23:00Z','2026-12-03T05:23:00.000Z'],
+  ['2027-03-28T01:00:00Z','2027-03-28T05:23:00.000Z']
 ]) assert.equal(scheduleContext.nextPlannedCapture(new Date(now)).toISOString(), expected);
 const sourceElements = new Map(['sourceStatus', 'sourceInsights', 'sourceInsightsBody', 'sourceSummary', 'sourcesNum', 'planned', 'notice']
   .map(id => [id, { innerHTML: '', textContent: '' }]));
