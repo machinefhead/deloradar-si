@@ -11,6 +11,13 @@ const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', imp
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 import { page } from '../source/page.js';
+assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
+assert.doesNotMatch(page, /Povezujem se s portali|Pozor: .*zadnji zajem ni uspel/,
+  'Stran ne sme zavajajoče navajati povezovanja z vsemi portali ali vsiljevati opozorila');
+assert.match(page, /class="sourceinsights capture-details" id="sourceInsights"/,
+  'Podrobnosti zajema imajo lasten širok razdelek');
+assert.ok(page.indexOf('id="sourceInsights"') > page.indexOf('id="jobRows"'),
+  'Podrobnosti so pod tabelo in ne znotraj ozke stranske vrstice');
 import { planAdeccoIncremental } from '../source/collector.js';
 import { markLikelyDuplicates } from '../source/duplicates.js';
 const adeccoNow = Date.parse('2026-11-25T12:00:00Z');

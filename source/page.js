@@ -184,6 +184,48 @@ export const page = String.raw`<!doctype html>
     .sourceitem a.name{text-decoration:none;color:inherit;font-weight:700}
     .sourceitem a.name:hover{text-decoration:underline}
     @media(max-width:430px){.refreshbox .refreshinfo{text-align:left}}
+
+    /* Preglednejši filtri in tehnični izpisi; brez sprememb zajema podatkov. */
+    @media(min-width:1101px){.content{grid-template-columns:292px minmax(0,1fr);gap:24px}}
+    @media(min-width:771px) and (max-width:1100px){.content{grid-template-columns:244px minmax(0,1fr);gap:18px}}
+    .sidebar>.panel:first-of-type{padding:21px 19px}
+    .filtergroup{margin-bottom:17px}
+    .filtergroup label{font-size:13px;line-height:1.45}
+    .filterheading{font-size:12px;line-height:1.4;margin-top:22px}
+    .filtergroup small{line-height:1.5}
+    .multi-trigger{min-width:0;gap:12px}
+    .multi-trigger span{min-width:0;overflow-wrap:anywhere}
+    .tablehead{gap:16px}
+    .actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+    .actions .outline{line-height:1.35;white-space:normal;text-align:center;min-height:42px}
+    .actions .sortselect{min-height:42px}
+    @media(min-width:771px) and (max-width:1280px){
+      .tablehead{flex-direction:column;align-items:stretch}
+      .actions{width:100%;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);justify-content:stretch}
+      .actions>*{min-width:0;width:100%}
+    }
+    .capture-details{margin:18px 0 0;padding:0;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--muted)}
+    .capture-details>summary{display:list-item;list-style-position:inside;padding:17px 19px;cursor:pointer;font-size:14px;font-weight:750;color:#e3daf8}
+    .capture-details>summary:focus-visible{outline:3px solid #b3a4ff;outline-offset:-3px;border-radius:12px}
+    .capture-details[open]>summary{border-bottom:1px solid var(--line)}
+    .capture-details .sourceinsights-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:17px;font-size:13px;line-height:1.6}
+    .insightcard{min-width:0;padding:15px 16px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:#dadada}
+    .insightcard p{margin:0 0 10px;overflow-wrap:anywhere}
+    .insightcard p:last-child{margin-bottom:0}
+    .insightcard strong{color:#f0e9ff}
+    .insightcard ul{margin:7px 0 0;padding-left:21px}
+    .insightcard li{margin:4px 0;overflow-wrap:anywhere}
+    .insightcard li:last-child{margin-bottom:0}
+    @media(max-width:770px){
+      .sidebar>.panel:first-of-type{padding:18px}
+      .filtergroup{margin-bottom:18px}
+      .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:9px}
+      .actions>*{min-width:0;width:100%}
+      .actions .sortselect{grid-column:1/-1;flex:none}
+      .capture-details .sourceinsights-body{grid-template-columns:1fr;padding:12px}
+      .capture-details>summary{padding:15px;font-size:13px}
+      .insightcard{padding:14px}
+    }
   </style>
 </head>
 <body>
@@ -192,9 +234,9 @@ export const page = String.raw`<!doctype html>
     <section class="intro"><div><div class="eyebrow">Tvoj pregled slovenskega trga dela</div><h1>Vsa zanimiva dela.<br>Na enem mestu.</h1></div></section>
     <section class="stats" aria-label="Statistika"><div class="stat highlight"><span class="kicker">Zajeti oglasi</span><span class="n" id="total">—</span><span class="lightdot"></span><span class="foot">v povezanih virih</span></div><div class="stat"><span class="kicker">Povezani viri</span><span class="n" id="sourcesNum">—</span><span class="foot">od 2 začetnih</span></div><div class="stat"><span class="kicker">Shranjeni</span><span class="n" id="savedNum">0</span><span class="foot">v tem brskalniku</span></div><div class="stat"><span class="kicker">Kontaktirani</span><span class="n" id="appliedNum">0</span><span class="foot">označeno ročno</span></div></section>
     <div class="content"><aside class="sidebar"><div class="panel"><div class="filterhead"><div class="sectionlabel">Filtriraj oglase</div><button class="clear" id="clear" type="button">Počisti</button></div><div class="filtergroup"><label for="search">Naziv, podjetje ali kraj</label><input class="field" type="search" id="search" placeholder="npr. električar, Maribor" autocomplete="off"></div><div class="filtergroup"><label for="sourceFilter">Zaposlitveni portal</label><select class="field" id="sourceFilter"><option value="">Vsi povezani</option><option>Optius</option><option>Kariera.si</option></select></div><div class="filtergroup"><label for="place">Lokacija</label><input class="field" id="place" placeholder="Cela Slovenija"></div><div class="filtergroup"><label>Moje oznake</label><label class="checkrow"><input type="checkbox" id="onlySaved"> Samo shranjeni</label><label class="checkrow"><input type="checkbox" id="hideApplied"> Skrij kontaktirane</label></div></div>
-      <div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav</div><details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">Preverjam povezave …</span><span class="combo-chevron" aria-hidden="true"></span></summary><div class="sourceslist" id="sourceStatus"><div class="sourceitem"><span class="name">Preverjam vire …</span></div></div><details class="sourceinsights" id="sourceInsights"><summary>Podrobnosti zajema in dvojniki</summary><div id="sourceInsightsBody" class="sourceinsights-body"></div></details><div class="srcfooter">Samodejni celotni zajem vsakih 12 ur.</div></details></div></aside>
+      <div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav</div><details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">Preverjam povezave …</span><span class="combo-chevron" aria-hidden="true"></span></summary><div class="sourceslist" id="sourceStatus"><div class="sourceitem"><span class="name">Preverjam vire …</span></div></div><div class="srcfooter">Samodejni celotni zajem vsakih 12 ur.</div></details></div></aside>
     <button class="backtotop" id="backToTop" type="button" aria-label="Na vrh strani" title="Na vrh strani" hidden>↑</button>
-    <main class="mainpanel"><div class="tablehead"><h2>Aktualna delovna mesta <span class="countsub" id="found">Pridobivam oglase …</span></h2><div class="actions"><select id="sort" class="sortselect" aria-label="Razvrščanje"><option value="new">Najnovejši najprej</option><option value="title">Po nazivu A–Ž</option><option value="source">Po viru</option></select><button class="outline" id="exportFiltered" type="button" title="Prenesi vse zadetke trenutnih filtrov in izbranega združevanja dvojnikov">↓ Izvozi filtrirane (JSON)</button><button class="outline" id="exportAll" type="button" title="Prenesi vse izvorne oglase iz trenutnega posnetka, ne glede na filtre">↓ Izvozi vse (JSON)</button></div></div><div id="activeFilters" class="activefilters" aria-label="Aktivni filtri" hidden></div><div id="notice" role="status" aria-live="polite"></div><div class="tablewrap"><div id="progress" class="loader"></div><table class="listtable"><thead><tr><th style="width:35%">Delovno mesto</th><th style="width:15%">Lokacija</th><th style="width:14%">Portal</th><th style="width:12%">Objava</th><th style="width:12%">Status</th><th style="width:12%">Oglas</th></tr></thead><tbody id="jobRows"><tr><td colspan="6" class="empty">Povezujem se s portali …</td></tr></tbody></table><div class="more" id="summary">Klikni naziv za podrobnosti ali ↗ za izvorno objavo.</div></div></main></div>
+    <main class="mainpanel"><div class="tablehead"><h2>Aktualna delovna mesta <span class="countsub" id="found">Pridobivam oglase …</span></h2><div class="actions"><select id="sort" class="sortselect" aria-label="Razvrščanje"><option value="new">Najnovejši najprej</option><option value="title">Po nazivu A–Ž</option><option value="source">Po viru</option></select><button class="outline" id="exportFiltered" type="button" title="Prenesi vse zadetke trenutnih filtrov in izbranega združevanja dvojnikov">↓ Izvozi filtrirane (JSON)</button><button class="outline" id="exportAll" type="button" title="Prenesi vse izvorne oglase iz trenutnega posnetka, ne glede na filtre">↓ Izvozi vse (JSON)</button></div></div><div id="activeFilters" class="activefilters" aria-label="Aktivni filtri" hidden></div><div id="notice" role="status" aria-live="polite"></div><div class="tablewrap"><div id="progress" class="loader"></div><table class="listtable"><thead><tr><th style="width:35%">Delovno mesto</th><th style="width:15%">Lokacija</th><th style="width:14%">Portal</th><th style="width:12%">Objava</th><th style="width:12%">Status</th><th style="width:12%">Oglas</th></tr></thead><tbody id="jobRows"><tr><td colspan="6" class="empty">Nalaganje oglasov …</td></tr></tbody></table><div class="more" id="summary">Klikni naziv za podrobnosti ali ↗ za izvorno objavo.</div></div><details class="sourceinsights capture-details" id="sourceInsights"><summary>Podrobnosti zajema, stanje virov in dvojniki</summary><div id="sourceInsightsBody" class="sourceinsights-body"></div></details></main></div>
     <dialog id="jobDialog" class="jobdialog" aria-labelledby="detailTitle"><button id="closeJobDialog" class="detailclose" type="button" aria-label="Zapri podrobnosti">×</button><div id="jobDetailBody"></div></dialog>
   </div>
   <script>
@@ -493,14 +535,16 @@ export const page = String.raw`<!doctype html>
         if(telekomSource)insights.push('<p><strong>Telekom Slovenije:</strong> '+telekomSource.count+' aktualnih razpisov · pregledanih '+telekomSource.telekom.checked+' od '+telekomSource.telekom.total+' uradnih objav.</p>');
         var a1Source=sources.find(function(s){return s.id==='a1'&&s.status==='live'&&s.a1});
         if(a1Source)insights.push('<p><strong>A1 Slovenija:</strong> '+a1Source.count+' aktualnih razpisov · '+a1Source.a1.foreign+' razpisov tujih družb skupine in '+a1Source.a1.general+' splošnih prijav izločenih.</p>');
-        $('sourceInsightsBody').innerHTML=insights.join('');
+        $('sourceInsightsBody').innerHTML=insights.map(function(item){
+          return '<section class="insightcard">'+item+'</section>';
+        }).join('');
         $('sourceInsights').hidden=!insights.length;
         var active=sources.filter(function(s){return s.status==='live'}).length;
         $('sourceSummary').textContent=active===sources.length?active+' virov dosegljivih':active+' od '+sources.length+' virov dosegljivih';
         $('sourcesNum').textContent=sources.length;
         document.querySelector('.stats .stat:nth-child(2) .foot').textContent=active+' dosegljivih';
-        var broken=sources.filter(function(s){return s.status!=='live'});
-        $('notice').innerHTML=broken.length?'<div class="notice">Pozor: '+broken.map(function(x){return safe(x.name)}).join(', ')+' – zadnji zajem ni uspel. Ohranjenih je '+broken.filter(function(s){return s.status==='stale'}).reduce(function(n,s){return n+s.count},0)+' oglasov iz prejšnjih zajemov; drugi viri so posodobljeni.</div>':'';
+        // Neosveženi viri ostanejo na voljo v Stanju povezav in v
+        // razširljivih podrobnostih, ne kot stalen opozorilni pas.
       }
       function matchesJob(j,exceptFacet){
         var q=normalizeTerm($('search').value);
