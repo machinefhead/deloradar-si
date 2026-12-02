@@ -87,6 +87,22 @@ const refreshing = planMjobDetails(manyIds,
 assert.equal(refreshing.refreshed, 2);
 assert.equal(refreshing.todo.length, 8);
 assert.ok(refreshing.todo.includes(manyIds[4]) && refreshing.todo.includes(manyIds[5]));
+
+// Redni 12-urni zajem preveri do 12 oglasov in ohranja starejše v vrsti.
+// Dodatna kvota ni namenjena vzporednemu ali neomejenemu pregledu sitemapa.
+const regularIds = Array.from({ length: 60 }, (_, i) => String(265000 - i));
+const regularQuota = planMjobDetails(regularIds, {}, 12, currentTime);
+assert.equal(regularQuota.todo.length, 12);
+assert.equal(regularQuota.latest, 9);
+assert.equal(regularQuota.backlog, 3);
+assert.equal(new Set(regularQuota.todo).size, 12);
+const regularNext = planMjobDetails(regularIds, Object.fromEntries(
+  regularQuota.todo.map(id => [id, '2026-12-02T13:00:00Z'])), 12, currentTime);
+assert.equal(regularNext.todo.length, 12);
+assert.ok(regularNext.todo.every(id => !regularQuota.todo.includes(id)),
+  'Naslednji 12-urni zajem ne sme ponovno zahtevati svežih podrobnosti');
+
+
 assert.throws(() => planMjobDetails(manyIds, {}, 51, currentTime), /neveljaven načrt/);
 
 console.log('Mjob: javni sitemap, izvirni ID-ji, varni opisi, predpomnilnik, omejitve in 404: uspešno.');
