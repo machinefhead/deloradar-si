@@ -45,9 +45,9 @@ try {
       'Uokvirjeno stanje povezav mora ohraniti prejšnji naslov');
     const expectedNext = await page.evaluate(() => {
       const now = new Date(), next = new Date(now);
-      next.setUTCHours(5,17,0,0);
-      if(next<=now)next.setUTCHours(17,17,0,0);
-      if(next<=now){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,17,0,0)}
+      next.setUTCHours(5,23,0,0);
+      if(next<=now)next.setUTCHours(17,23,0,0);
+      if(next<=now){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,23,0,0)}
       return 'Naslednji celotni zajem: ' + new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(next);
     });
     assert.equal(await page.locator('#nextUpdate').innerText(), expectedNext, 'Pravilni predvideni naslednji 12-urni zajem');
