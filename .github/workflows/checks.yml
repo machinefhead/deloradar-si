@@ -55,5 +55,9 @@ jobs:
         env:
           INCREMENTAL_SOURCE: t2
         run: npm run build:incremental
+      - name: Enkratni javni HTTP preizkus iskalnika Novartis (ena stran)
+        if: contains(github.event.pull_request.title, '[probe:novartis]')
+        run: node scripts/probe-novartis-http.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
