@@ -16,6 +16,7 @@ on:
           - full
           - ui
           - incremental
+          - zrsz_links
       source_id:
         description: 'Vir pri ciljnem zajemu'
         required: true
@@ -33,6 +34,15 @@ on:
         required: true
         default: '12'
         type: string
+      zrsz_links_limit:
+        description: 'Ciljna potrditev samo ZRSZ povezav (največ 30)'
+        required: true
+        default: '20'
+        type: choice
+        options:
+          - '10'
+          - '20'
+          - '30'
 
 permissions:
   contents: read
@@ -58,7 +68,7 @@ jobs:
       - name: Preveri kodo
         run: npm test
       - name: Pripravi samo videz iz zadnjega javnega posnetka
-        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
+        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
         run: npm run build:ui
       - name: Ciljno preveri in objavi samo izbrani novi vir
         if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && (contains(github.event.head_commit.message, '[import:mjob]') || contains(github.event.head_commit.message, '[import:krka]') || contains(github.event.head_commit.message, '[import:telekom]') || contains(github.event.head_commit.message, '[import:a1]') || contains(github.event.head_commit.message, '[import:petrol]') || contains(github.event.head_commit.message, '[import:t2]'))) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'incremental')
@@ -66,6 +76,11 @@ jobs:
           INCREMENTAL_SOURCE: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[import:t2]') && 't2' || contains(github.event.head_commit.message, '[import:petrol]') && 'petrol' || contains(github.event.head_commit.message, '[import:a1]') && 'a1' || contains(github.event.head_commit.message, '[import:telekom]') && 'telekom' || contains(github.event.head_commit.message, '[import:krka]') && 'krka' || 'mjob') || inputs.source_id }}
           MJOB_NEW_LIMIT: ${{ github.event_name == 'push' && '12' || inputs.mjob_limit }}
         run: npm run build:incremental
+      - name: Ciljno potrdi samo ZRSZ povezave brez novega zajema oglasov
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'zrsz_links')
+        env:
+          ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '20' || inputs.zrsz_links_limit }}
+        run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
         if: github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
         env:

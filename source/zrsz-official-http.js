@@ -189,9 +189,12 @@ export async function verifyZrszFreshLinks(jobs, {
           mismatchedRefs.add(job.reference);
           mismatched++;
         }
-      } catch {
+      } catch (error) {
         errors++;
         failed = true;
+        // Ne nadaljuj ob prepovedi ali omejitvi zahtevkov: največ že začeti delavci.
+        if (/(?:^|\D)(?:401|403|429|451)(?:\D|$)|robots|rate.limit/i.test(
+          String(error?.message || error))) stop = true;
       }
       attempted++;
       failures.push(failed);
