@@ -99,4 +99,72 @@ assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml'],
 await assert.rejects(getLinkedinViaDelovnaMesta({
   previous: [], previousState: {}, fetchText, now: '2026-not-a-date',
 }), /neveljaven datum/);
+
+// Oglasi iz predpomnilnika brez lokacije se omejeno in samo enkrat
+// znova preberejo iz uradnega javnega JobPosting JSON-LD.
+const noCityOld = { ...withoutCity, location: '' };
+const smallSitemap = '<urlset><url><loc>' + itemOne +
+  '</loc><lastmod>2026-11-26</lastmod></url></urlset>';
+const locCalls = [];
+const locFetch = async url => {
+  locCalls.push(url);
+  return url.endsWith('.xml') ? smallSitemap : posting({ ...linkedIn,
+    jobLocation: { address: { addressCountry: 'SI' } },
+  });
+};
+const locationFix = await getLinkedinViaDelovnaMesta({
+  previous: [noCityOld], previousState: { [itemOne]: '2026-11-26' },
+  maxScan: 1, fetchText: locFetch, now: '2026-12-01',
+});
+assert.equal(locationFix.jobs[0].location, 'Slovenija (kraj ni naveden)');
+assert.equal(locationFix.progress.locationRechecked, 1);
+assert.equal(locationFix.progress.locationResolved, 1);
+assert.equal(locationFix.state.__locationRechecked[itemOne], '2026-11-26');
+assert.deepEqual(locCalls, ['https://delovnamesta.si/sitemap.xml', itemOne]);
+locCalls.length = 0;
+const locationAgain = await getLinkedinViaDelovnaMesta({
+  previous: locationFix.jobs, previousState: locationFix.state,
+  maxScan: 1, fetchText: locFetch, now: '2026-12-01',
+});
+assert.equal(locationAgain.progress.locationRechecked, 0);
+assert.deepEqual(locCalls, ['https://delovnamesta.si/sitemap.xml']);
+
+// Samo dovoljeno območje prijave ni dokaz dejanskega kraja dela.
+const eligibilityFetch = async url => url.endsWith('.xml') ? smallSitemap :
+  posting({ ...linkedIn, jobLocation: null,
+    applicantLocationRequirements: { address: { addressCountry: 'SI' } },
+  });
+const noGeo = await getLinkedinViaDelovnaMesta({
+  previous: [noCityOld], previousState: { [itemOne]: '2026-11-26' },
+  maxScan: 1, fetchText: eligibilityFetch, now: '2026-12-01',
+});
+assert.equal(noGeo.jobs[0].location, '',
+  'Pravica do prijave iz Slovenije ni dokaz kraja opravljanja dela');
+const noGeoAgain = await getLinkedinViaDelovnaMesta({
+  previous: noGeo.jobs, previousState: noGeo.state,
+  maxScan: 1, fetchText: eligibilityFetch, now: '2026-12-01',
+});
+assert.equal(noGeoAgain.progress.locationRechecked, 0);
+
+const failureCalls = [];
+const failureFetch = async url => {
+  failureCalls.push(url);
+  if (url.endsWith('.xml')) return smallSitemap;
+  throw Error('Temporary 503');
+};
+const retryLater = await getLinkedinViaDelovnaMesta({
+  previous: [noCityOld], previousState: { [itemOne]: '2026-11-26' },
+  maxScan: 1, fetchText: failureFetch, now: '2026-12-01',
+});
+assert.equal(retryLater.jobs.length, 1);
+assert.equal(retryLater.progress.locationFailed, 1);
+assert.equal(retryLater.state.__locationRechecked, undefined);
+const noBudget = await getLinkedinViaDelovnaMesta({
+  previous: [noCityOld], previousState: { [itemOne]: '2026-11-26' },
+  maxScan: 0, fetchText: failureFetch, now: '2026-12-01',
+});
+assert.equal(noBudget.progress.locationRechecked, 0);
+assert.equal(failureCalls.length, 3,
+  'Ničelna kvota ne sme povzročiti HTTP zahtevkov do posameznih oglasov');
+
 console.log('LinkedIn prek DelovnaMesta.si: JSON-LD, izvirni URL, država, rok in predpomnilnik uspešni.');

@@ -131,6 +131,13 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   const byUrl = new Map(previous.filter(job => job.source === LINKEDIN_SOURCE &&
     active.has(job.viaUrl) && checked[job.viaUrl] === active.get(job.viaUrl) &&
     !staleFromCache.includes(job)).map(job => [job.viaUrl, job]));
+  // Brez izvirnega JSON-LD odziva ne vemo, ali manjka kraj dela ali
+  // gre samo za pravico do prijave iz Slovenije. Ne dopolnjujemo na pamet.
+  const legacyMissingLocation = new Set([...byUrl.values()]
+    .filter(job => !String(job.location || '').trim()).map(job => job.viaUrl));
+  const locationRechecked = Object.fromEntries(
+    Object.entries(previousState?.__locationRechecked || {})
+      .filter(([url, modified]) => checked[url] === modified));
   const pending = balancedCandidates(candidates.filter(item => !Object.hasOwn(checked, item.url))).slice(0, maxScan);
   let successful = 0, errors = 0;
   for (let start = 0; start < pending.length; start += 3) {
@@ -156,16 +163,53 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   if (errors && (successful === 0 || errors > Math.max(10, Math.floor(pending.length * 0.15)))) {
     throw Error(`DelovnaMesta.si: preveč neuspelih HTTP zahtevkov (${errors}/${pending.length})`);
   }
+  // Največ 6 dodatnih podrobnosti na zajem in samo v preostanku
+  // obstoječe HTTP kvote. Nespremenjene strani preverimo le enkrat.
+  const freshRequests = new Set(pending.map(item => item.url));
+  const repairBudget = Math.min(6, Math.max(0, maxScan - pending.length));
+  const repairQueue = [...legacyMissingLocation].filter(url =>
+    byUrl.has(url) && !freshRequests.has(url) &&
+    !Object.hasOwn(locationRechecked, url)).slice(0, repairBudget);
+  let locationResolved = 0, locationFailed = 0;
+  for (let start = 0; start < repairQueue.length; start += 3) {
+    const batch = repairQueue.slice(start, start + 3);
+    const results = await Promise.allSettled(batch.map(async url => {
+      const html = await fetchText(url, 180_000);
+      return parseLinkedinPosting(html, url, now);
+    }));
+    for (let i = 0; i < results.length; i++) {
+      const url = batch[i], outcome = results[i];
+      if (outcome.status === 'rejected') {
+        locationFailed++;
+        console.warn('DeloRadar: dopolnitev LinkedIn kraja ni uspela: ' +
+          String(outcome.reason?.message || outcome.reason));
+        continue;
+      }
+      locationRechecked[url] = checked[url];
+      if (!outcome.value) byUrl.delete(url); // Neveljaven ali pretečen oglas.
+      else {
+        byUrl.set(url, outcome.value);
+        if (String(outcome.value.location || '').trim()) locationResolved++;
+      }
+    }
+    if (start + 3 < repairQueue.length) await new Promise(resolve => setTimeout(resolve, 200));
+  }
   const jobsById = new Map();
   for (const job of byUrl.values()) jobsById.set(job.id, job);
   const progress = { checked: Object.keys(checked).length, total: candidates.length,
     pending: candidates.length - Object.keys(checked).length, requested: pending.length,
-    successful, errors, expiredFromCache: staleFromCache.length };
+    successful, errors, expiredFromCache: staleFromCache.length,
+    locationRechecked: repairQueue.length - locationFailed, locationResolved,
+    locationFailed, locationMissing: [...jobsById.values()]
+      .filter(job => !String(job.location || '').trim()).length };
   console.log(`DeloRadar: LinkedIn prek javnega JSON-LD: ${jobsById.size} oglasov, ` +
     `pregledanih ${progress.checked}/${progress.total} kandidatov; HTTP ${successful} uspešnih, ${errors} napak.`);
   if (!jobsById.size && progress.checked >= 20 &&
       !(progress.requested === 0 && staleFromCache.length > 0)) {
     throw Error('DelovnaMesta.si: ni potrjenih slovenskih LinkedIn oglasov');
   }
-  return { jobs: [...jobsById.values()], state: checked, progress };
+  return { jobs: [...jobsById.values()], state: {
+    ...checked,
+    ...(Object.keys(locationRechecked).length ? { __locationRechecked: locationRechecked } : {}),
+  }, progress };
 }
