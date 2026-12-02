@@ -92,10 +92,13 @@ try {
     await page.locator('#sourceInsights > summary').click();
     assert.equal(await page.locator('#sourcesToggle .combo-chevron').evaluate(element => getComputedStyle(element).transform === 'none'), false,
       'Puščica se mora ob razširitvi obrniti');
-    assert.equal(await page.locator('#sourceStatus .sourceitem').filter({ hasText: 'LinkedIn Jobs' }).count(), 1,
+    const visibleSources = snapshot.sources.filter(s => s.status !== 'live' || s.count > 0);
+    assert.equal(await page.locator('#sourceStatus .sourceitem').filter({ hasText: 'LinkedIn Jobs' }).count(), Number(visibleSources.some(s=>s.id==='linkedin')),
       'LinkedIn mora biti med povezanimi viri in prikazati napredek HTTP pregleda');
-    assert.equal(await page.locator('#sourceStatus a.name').count(), snapshot.sources.length,
-      'Vsi povezani viri morajo imeti izvorno povezavo');
+    assert.equal(await page.locator('#sourceStatus a.name').count(), visibleSources.length,
+      'Prikazani viri morajo imeti izvorno povezavo; uspešno preverjeni prazni viri so skriti');
+    assert.equal(await page.locator('#sourceStatus .sourceitem').first().evaluate(element=>getComputedStyle(element).paddingTop),'3px');
+    assert.equal(await page.locator('#sourceStatus .sourceitem').first().evaluate(element=>getComputedStyle(element).paddingBottom),'3px');
     await page.locator('#sourcesToggle').click();
     assert.equal(await page.locator('#sourceDetails').evaluate(element => element.open), false,
       'Seznam mora biti mogoče ponovno skriti');
