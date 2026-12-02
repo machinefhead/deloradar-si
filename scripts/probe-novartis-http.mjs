@@ -20,6 +20,12 @@ if (Buffer.byteLength(html) > 2500000) throw Error('Novartis odgovor je prevelik
 const visible = html.match(/Showing\s+(\d+)\s+results?/i)?.[1] || null;
 const jobRefs = [...new Set([...html.matchAll(/(?:req-|REQ-)(\d{6,12})/g)].map(x => x[1]))];
 const jobPaths = [...new Set([...html.matchAll(/href=["']([^"']*\/(?:careers\/career-search\/job\/details|kariera\/[^"']*\/job\/details)\/req-[^"'<>]+)["']/gi)].map(x => x[1]))];
+const firstRow = html.match(/<tbody\b[^>]*>[\s\S]*?(<tr\b[^>]*>[\s\S]*?<\/tr>)/i)?.[1] || '';
+const cells = [...firstRow.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)].map(m=>({
+  classes: (m[1].match(/class=["']([^"']+)/i)?.[1]||'').slice(0,200),
+  text: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g,' ').trim().slice(0,140),
+}));
+console.log('NOVARTIS_LOCATION_CELLS ' + JSON.stringify(cells));
 const tables = (html.match(/<table\b/gi) || []).length;
 const rows = (html.match(/<tr\b/gi) || []).length;
 const firstRef = html.search(/req-\d{6,}/i);
