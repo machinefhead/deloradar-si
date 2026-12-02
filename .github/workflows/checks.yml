@@ -67,7 +67,7 @@ jobs:
           NOVARTIS_DIAGNOSTIC_PARTIAL: '1'
         run: npm run build:incremental
 
-      - name: EURES: en javni iskalni odgovor in največ štirje preverjeni oglasi
+      - name: EURES – en javni iskalni odgovor in največ štirje preverjeni oglasi
         if: contains(github.event.pull_request.title, '[import:eures]')
         run: node scripts/probe-eures-http.mjs
 
