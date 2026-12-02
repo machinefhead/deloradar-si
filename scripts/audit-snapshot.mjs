@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { findZrszHistoricalCandidates } from '../source/zrsz-recovery.js';
 
 // Ne spreminja izvoza. Izračuna merljive kazalnike in previdne kandidate
 // za podvajanje oziroma odvečen vir; odločitev ostane ločena od zajema.
@@ -105,6 +106,12 @@ if (process.argv.includes('--review')) {
     pendingReferences: pending.length, uniquePendingIds: uniquePending.size,
     sharedIdCandidates: pending.length - uniquePending.size,
     stats:snapshot.sources.find(s=>s.id==='zrsz')?.zrsz}));
+  const officialHistory = JSON.parse(await readFile(new URL('../data/zrsz-idp-verified.json', import.meta.url), 'utf8'));
+  const euresHistory = JSON.parse(await readFile(new URL('../data/eures-zrsz-mapping.json', import.meta.url), 'utf8'));
+  const historical = findZrszHistoricalCandidates(jobs,
+    officialHistory.records || [], euresHistory.candidates || []);
+  console.log('ZRSZ HISTORICAL RECOVERY '+JSON.stringify(historical.stats));
+
   const linkedin = jobs.filter(j => j.source === 'LinkedIn Jobs (prek DelovnaMesta.si)');
   const day = String(snapshot.checkedAt || '').slice(0, 10);
   console.log('LINKEDIN QUALITY '+JSON.stringify({
