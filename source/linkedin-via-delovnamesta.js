@@ -73,8 +73,14 @@ export function parseLinkedinPosting(html, listingUrl, now = new Date().toISOStr
     String(schema.validThrough).slice(0, 10) < now) return null;
   const title = clean(schema.title).slice(0, 300);
   if (!title) return null;
-  const location = slovenia.map(place => clean(place?.address?.addressLocality || '')).filter(Boolean)
-    .filter((value, i, all) => all.indexOf(value) === i).join(', ');
+  const cities = slovenia.map(place => clean(place?.address?.addressLocality || '')).filter(Boolean)
+    .filter((value, i, all) => all.indexOf(value) === i);
+  const remoteType = (Array.isArray(schema.jobLocationType) ? schema.jobLocationType :
+    [schema.jobLocationType]).some(value => /(?:^|\W)TELECOMMUTE(?:\W|$)/i.test(String(value || '')));
+  // Državo izrecno potrdi JobPosting. Ne ugibamo mesta in ne označujemo dela
+  // na daljavo samo na podlagi lokacije, od koder se je dovoljeno prijaviti.
+  const location = cities.join(', ') || (slovenia.length ? 'Slovenija (kraj ni naveden)' :
+    remote && remoteType ? 'Delo na daljavo (Slovenija)' : '');
   const company = clean(schema.hiringOrganization?.name || '').slice(0, 200);
   const parsed = jobPostingDetails(schema);
   const fields = Object.fromEntries(Object.entries(parsed).map(([key, value]) =>
@@ -109,23 +115,29 @@ function balancedCandidates(candidates) {
 }
 
 export async function getLinkedinViaDelovnaMesta({ previous = [], previousState = {},
-  maxScan = scanLimit(), fetchText = publicText } = {}) {
+  maxScan = scanLimit(), fetchText = publicText, now = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(now) || !Number.isFinite(Date.parse(now))) {
+    throw Error('LinkedIn: neveljaven datum pregleda');
+  }
   const candidates = parseDelovnaMestaSitemap(await fetchText(SITEMAP, 1_800_000));
   const active = new Map(candidates.map(item => [item.url, item.lastmod]));
   // Veljavni prejšnji vnosi in pregledani ne-LinkedIn oglasi ne potrebujejo
   // ponovnega HTTP klica, dokler se datum spremembe v sitemap ne spremeni.
   const checked = Object.fromEntries(Object.entries(previousState || {})
     .filter(([url, modified]) => active.get(url) === modified));
+  const staleFromCache = previous.filter(job => job.source === LINKEDIN_SOURCE &&
+    active.has(job.viaUrl) && checked[job.viaUrl] === active.get(job.viaUrl) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(String(job.deadline || '')) && job.deadline < now);
   const byUrl = new Map(previous.filter(job => job.source === LINKEDIN_SOURCE &&
-    active.has(job.viaUrl) && checked[job.viaUrl] === active.get(job.viaUrl))
-    .map(job => [job.viaUrl, job]));
+    active.has(job.viaUrl) && checked[job.viaUrl] === active.get(job.viaUrl) &&
+    !staleFromCache.includes(job)).map(job => [job.viaUrl, job]));
   const pending = balancedCandidates(candidates.filter(item => !Object.hasOwn(checked, item.url))).slice(0, maxScan);
   let successful = 0, errors = 0;
   for (let start = 0; start < pending.length; start += 3) {
     const batch = pending.slice(start, start + 3);
     const results = await Promise.allSettled(batch.map(async item => {
       const html = await fetchText(item.url, 180_000);
-      return parseLinkedinPosting(html, item.url);
+      return parseLinkedinPosting(html, item.url, now);
     }));
     for (let index = 0; index < results.length; index++) {
       const result = results[index];
@@ -148,9 +160,12 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   for (const job of byUrl.values()) jobsById.set(job.id, job);
   const progress = { checked: Object.keys(checked).length, total: candidates.length,
     pending: candidates.length - Object.keys(checked).length, requested: pending.length,
-    successful, errors };
+    successful, errors, expiredFromCache: staleFromCache.length };
   console.log(`DeloRadar: LinkedIn prek javnega JSON-LD: ${jobsById.size} oglasov, ` +
     `pregledanih ${progress.checked}/${progress.total} kandidatov; HTTP ${successful} uspešnih, ${errors} napak.`);
-  if (!jobsById.size && progress.checked >= 20) throw Error('DelovnaMesta.si: ni potrjenih slovenskih LinkedIn oglasov');
+  if (!jobsById.size && progress.checked >= 20 &&
+      !(progress.requested === 0 && staleFromCache.length > 0)) {
+    throw Error('DelovnaMesta.si: ni potrjenih slovenskih LinkedIn oglasov');
+  }
   return { jobs: [...jobsById.values()], state: checked, progress };
 }

@@ -105,6 +105,16 @@ if (process.argv.includes('--review')) {
     pendingReferences: pending.length, uniquePendingIds: uniquePending.size,
     sharedIdCandidates: pending.length - uniquePending.size,
     stats:snapshot.sources.find(s=>s.id==='zrsz')?.zrsz}));
+  const linkedin = jobs.filter(j => j.source === 'LinkedIn Jobs (prek DelovnaMesta.si)');
+  const day = String(snapshot.checkedAt || '').slice(0, 10);
+  console.log('LINKEDIN QUALITY '+JSON.stringify({
+    total: linkedin.length,
+    withoutLocation: linkedin.filter(j => !String(j.location || '').trim()).length,
+    countryOnly: linkedin.filter(j => String(j.location || '').includes('kraj ni naveden')).length,
+    verifiedRemote: linkedin.filter(j => String(j.location || '').startsWith('Delo na daljavo')).length,
+    expiredAtSnapshot: linkedin.filter(j => /^\d{4}-\d{2}-\d{2}$/.test(String(j.deadline || '')) &&
+      j.deadline < day).length,
+  }));
   for (const s of snapshot.sources.filter(s=>['mjob','linkedin'].includes(s.id))) {
     console.log('PROGRESS '+JSON.stringify({id:s.id,count:s.count,progress:s.mjob || s.scanProgress}));
   }
