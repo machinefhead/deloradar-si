@@ -41,23 +41,25 @@ assert.equal((await getPublicTrenkwalder({ fetchImpl: mockAlgolia })).length, 10
 assert.equal(fetched.filter(url => url.includes('algolia.net')).length, 2);
 assert.ok(!fetched.some(url => /trenkwalder\.com\/api\//.test(url)));
 
-const novartis = EMPLOYER_MIRRORS.find(item => item.id === 'novartis');
+const sandoz = EMPLOYER_MIRRORS.find(item => item.id === 'sandoz');
+assert.equal(EMPLOYER_MIRRORS.some(item => item.id === 'novartis'), false,
+  'Neaktivni Novartis Workday posrednik ne sme podvajati uradnega Novartis HTTP vira');
 const viaUrl = 'https://delovnamesta.si/zaposlitev/razvijalec-ljubljana-aabbcc';
 const companyHtml = `<h3 class="title"><a href="/zaposlitev/razvijalec-ljubljana-aabbcc">Razvijalec</a></h3>`;
-const schema = { '@type': 'JobPosting', url: 'https://novartis.wd3.myworkdayjobs.com/Example/job/Slovenia/aabbcc',
+const schema = { '@type': 'JobPosting', url: 'https://sandoz.wd103.myworkdayjobs.com/Example/job/Slovenia/aabbcc',
   title: 'Razvijalec aplikacij', hiringOrganization: { name: 'Novartis' },
   jobLocation: { address: { addressCountry: 'SI', addressLocality: 'Ljubljana' } },
   datePosted: '2026-11-25', description: '<p>Razvijamo aplikacije in podatkovne rešitve v Sloveniji, izdelujemo varne in zanesljive informacijske sisteme.</p><p>kadri@example.com</p>' };
 const posting = value => `<script type="application/ld+json">${JSON.stringify(value)}</script>`;
 assert.deepEqual(parseEmployerListings(companyHtml), [viaUrl]);
-const sample = parseEmployerPosting(posting(schema), viaUrl, novartis, '2026-11-26');
-assert.equal(sample.source, 'Novartis');
+const sample = parseEmployerPosting(posting(schema), viaUrl, sandoz, '2026-11-26');
+assert.equal(sample.source, 'Sandoz');
 assert.equal(sample.url, schema.url);
 assert.equal(sample.location, 'Ljubljana');
 assert.ok(!sample.description.includes('kadri@example.com'));
-assert.equal(parseEmployerPosting(posting({ ...schema, url: 'https://www.ess.gov.si/abc' }), viaUrl, novartis), null);
-assert.equal(parseEmployerPosting(posting({ ...schema, jobLocation: { address: { addressCountry: 'AT' } } }), viaUrl, novartis), null);
-assert.equal(parseEmployerPosting(posting({ ...schema, validThrough: '2026-11-01' }), viaUrl, novartis, '2026-11-26'), null);
+assert.equal(parseEmployerPosting(posting({ ...schema, url: 'https://www.ess.gov.si/abc' }), viaUrl, sandoz), null);
+assert.equal(parseEmployerPosting(posting({ ...schema, jobLocation: { address: { addressCountry: 'AT' } } }), viaUrl, sandoz), null);
+assert.equal(parseEmployerPosting(posting({ ...schema, validThrough: '2026-11-01' }), viaUrl, sandoz, '2026-11-26'), null);
 
 // Deljena ATS domena brez preverjene poti ni zadosten dokaz izvora.
 const newEmployers = [
@@ -109,24 +111,24 @@ const mockEmployer = async url => {
   requested.push(url);
   return url === viaUrl ? posting(schema) : companyHtml;
 };
-const first = await getEmployerViaDelovnaMesta(novartis, { fetchText: mockEmployer, now: '2026-11-26T10:00:00Z' });
+const first = await getEmployerViaDelovnaMesta(sandoz, { fetchText: mockEmployer, now: '2026-11-26T10:00:00Z' });
 assert.equal(first.length, 1);
-assert.equal(requested.length, 4); // Tri aliasi delodajalca in en sam opis.
+assert.equal(requested.length, 2); // En seznam delodajalca in en preverjen opis.
 requested = [];
 // Čas v predpomnilniku zapiše dejanska ura teka. Test naj zato za primerjavo
 // uporabi uro preverjenega opisa, ne datuma, ki lahko med dnevom mine.
 const secondNow = new Date(Date.parse(first[0].mirrorVerifiedAt) + 86400_000).toISOString();
-const second = await getEmployerViaDelovnaMesta(novartis, {
+const second = await getEmployerViaDelovnaMesta(sandoz, {
   previous: first, fetchText: mockEmployer, now: secondNow,
 });
 assert.equal(second.length, 1);
-assert.equal(requested.length, 3); // Opis ostane veljaven iz predpomnilnika.
-const expired = await getEmployerViaDelovnaMesta(novartis, {
+assert.equal(requested.length, 1); // Opis ostane veljaven iz predpomnilnika.
+const expired = await getEmployerViaDelovnaMesta(sandoz, {
   fetchText: async url => url === viaUrl ? posting({ ...schema, validThrough: '2026-11-01' }) : companyHtml,
   now: '2026-11-26T10:00:00Z',
 });
 assert.deepEqual(expired, [], 'Samo potekli oglasi so veljaven prazen seznam, ne napaka vira');
-await assert.rejects(() => getEmployerViaDelovnaMesta(novartis, {
+await assert.rejects(() => getEmployerViaDelovnaMesta(sandoz, {
   fetchText: async url => {
     if (url === viaUrl) throw Error('HTTP 503');
     return companyHtml;
