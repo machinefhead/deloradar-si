@@ -75,6 +75,30 @@ export function parseMjobDetail(html, id) {
   };
 }
 
+// Največ preverjanj ostane nespremenjeno. Poleg najnovejših vključimo še
+// najstarejše neobdelane ID-je, da ob novih dnevnih oglasih ne obstanejo za vedno.
+export function planMjobDetails(ids, checkedAt, maxDetails, timestamp) {
+  if (!Array.isArray(ids) || !checkedAt || typeof checkedAt !== 'object' ||
+      !Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 50 ||
+      !Number.isFinite(timestamp)) throw Error('Mjob: neveljaven načrt postopnega zajema');
+  const unvisited = ids.filter(id => !checkedAt[id]);
+  const dueRefresh = ids.filter(id => checkedAt[id] &&
+    timestamp - Date.parse(checkedAt[id]) >= CACHE_MS)
+    .sort((a, b) => Date.parse(checkedAt[a]) - Date.parse(checkedAt[b]));
+  const refreshBudget = Math.min(dueRefresh.length,
+    unvisited.length ? Math.floor(maxDetails / 4) : maxDetails);
+  const remaining = maxDetails - refreshBudget;
+  const backlogBudget = unvisited.length > remaining && remaining >= 4
+    ? Math.max(1, Math.floor(remaining / 4)) : 0;
+  const latest = unvisited.slice(0, remaining - backlogBudget);
+  const older = backlogBudget ? unvisited.slice(-backlogBudget).reverse() : [];
+  const todo = [...latest, ...older, ...dueRefresh.slice(0, refreshBudget)];
+  if (new Set(todo).size !== todo.length || todo.length > maxDetails) {
+    throw Error('Mjob: podvojen ali prevelik načrt preverjanj');
+  }
+  return { todo, latest: latest.length, backlog: older.length, refreshed: refreshBudget };
+}
+
 export async function getMjob({ previous = [], previousState = {}, maxDetails = 20,
   now = new Date().toISOString(), minimum = 100, fetchText = publicText, pauseMs = 450 } = {}) {
   if (!Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 50) throw Error('Mjob: prevelika omejitev novih preverjanj');
@@ -89,13 +113,8 @@ export async function getMjob({ previous = [], previousState = {}, maxDetails = 
     .map(job => [String(job.id).slice(5), job]));
   const timestamp = Date.parse(now);
   if (!Number.isFinite(timestamp)) throw Error('Mjob: neveljaven datum zajema');
-  const unvisited = ids.filter(id => !checkedAt[id]);
-  const dueRefresh = ids.filter(id => checkedAt[id] && timestamp - Date.parse(checkedAt[id]) >= CACHE_MS)
-    .sort((a, b) => Date.parse(checkedAt[a]) - Date.parse(checkedAt[b]));
-  // Ko obstajajo starejši že objavljeni oglasi, jim nameni del proračuna.
-  // Preostanek porabi za nove vnose, ne za vsakokratno preverjanje istega vrha.
-  const refreshBudget = Math.min(dueRefresh.length, unvisited.length ? Math.floor(maxDetails / 4) : maxDetails);
-  const todo = [...unvisited.slice(0, maxDetails - refreshBudget), ...dueRefresh.slice(0, refreshBudget)];
+  const plan = planMjobDetails(ids, checkedAt, maxDetails, timestamp);
+  const { todo } = plan;
   for (let i = 0; i < todo.length; i++) {
     const id = todo[i], html = await fetchText(DETAIL_PREFIX + id);
     if (html === null) jobs.delete(id); // Odstranjen oglas (javni HTTP 404).
@@ -108,7 +127,8 @@ export async function getMjob({ previous = [], previousState = {}, maxDetails = 
     progress: { checked: Object.keys(checkedAt).length, total: ids.length,
       requested: todo.length, pending: Object.keys(checkedAt).length < ids.length },
   };
-  console.log(`Mjob: ${result.jobs.length} potrjenih del, ${todo.length} novih preverjanj, ` +
+  console.log(`Mjob: ${result.jobs.length} potrjenih del, ${todo.length} preverjanj ` +
+    `(${plan.latest} najnovejših, ${plan.backlog} iz zaostanka, ${plan.refreshed} osvežitev), ` +
     `${result.progress.checked}/${ids.length} pregledanih povezav iz javnega sitemapa.`);
   return result;
 }
