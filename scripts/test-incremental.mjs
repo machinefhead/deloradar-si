@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot } from '../source/incremental.js';
+import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
@@ -138,5 +138,32 @@ assert.deepEqual(novartisMerged.jobs.slice(0, -1), t2Merged.jobs);
 assert.throws(() => mergeNovartisSnapshot(t2Merged,
   { jobs: [{ ...novartisJob, url: 'https://evil.example/req-10087737' }],
     progress: { checked: 1, total: 71 } }), /neveljaven/);
+
+
+const euresRef = Buffer.from('3919911 19').toString('base64url');
+const euresJob = {
+  id: 'eures:' + euresRef, source: 'EURES',
+  title: 'Strokovnjak za elektrotehniko',
+  company: 'Primer podjetje d.o.o.', location: 'Maribor',
+  description: 'Vzdrževanje elektroenergetskih naprav in pregled tehnične dokumentacije.',
+  url: 'https://europa.eu/eures/portal/jv-se/jv-details/' + euresRef + '?lang=sl',
+};
+const euresState = { [euresRef]: '2026-12-02T18:00:00Z' };
+const euresMerged = mergeEuresSnapshot(novartisMerged,
+  { jobs: [euresJob], checkedAt: euresState,
+    stats: { searchHits: 50, candidates: 4, failures: 0 } },
+  '2026-12-02T18:01:00Z');
+assert.equal(euresMerged.sources.find(s => s.id === 'eures').count, 1);
+assert.deepEqual(euresMerged.lastUpdatedSources, ['eures']);
+assert.equal(euresMerged.captureMode, 'incremental');
+assert.equal(euresMerged.lastFullCheckedAt, novartisMerged.lastFullCheckedAt);
+assert.deepEqual(euresMerged.discovery.euresCheckedAt, euresState);
+assert.equal(euresMerged.discovery.euresSearchAt, '2026-12-02T18:01:00Z');
+assert.deepEqual(euresMerged.jobs.slice(0, -1), novartisMerged.jobs);
+assert.throws(() => mergeEuresSnapshot(novartisMerged,
+  { jobs: [{ ...euresJob, url: 'https://evil.example/123' }],
+    checkedAt: euresState, stats: { searchHits: 1 } }), /neveljaven/);
+assert.throws(() => mergeEuresSnapshot(novartisMerged,
+  { jobs: [], checkedAt: euresState, stats: { searchHits: 1 } }), /ni uspešno/);
 
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
