@@ -38,3 +38,34 @@ console.log('NOVARTIS_JAVNI_HTTP_PROBE ' + JSON.stringify(result));
 if (!jobRefs.length || !jobPaths.length) {
   throw Error('Novartis: uradni javni HTML nima preverljivih ID-jev in povezav');
 }
+const selectedUrl = new URL(jobPaths[0], URL_OFFICIAL);
+if (selectedUrl.hostname !== 'www.novartis.com' ||
+    !/^\/si-sl\/careers\/career-search\/job\/details\/req-\d{6,12}-[a-z0-9-]+$/.test(selectedUrl.pathname)) {
+  throw Error('Novartis: neveljavna uradna detail povezava');
+}
+const detailResponse = await fetch(selectedUrl, {redirect:'manual',
+  signal:AbortSignal.timeout(20000),headers:{accept:'text/html',
+    'user-agent':'DeloRadar/0.1 (public job listing audit)'}});
+if(detailResponse.status !== 200 || detailResponse.headers.get('location') ||
+    Number(detailResponse.headers.get('content-length') || 0) > 800000) {
+  throw Error('Novartis detail nedosegljiv ali predolg: ' + detailResponse.status);
+}
+const detailHtml = await detailResponse.text();
+if (Buffer.byteLength(detailHtml) > 800000) throw Error('Novartis detail prevelik');
+const rid=selectedUrl.pathname.match(/req-(\d{6,12})-/)[1];
+const structured=[...detailHtml.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+  .map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);
+const snippets=Object.fromEntries(['About the Role','Povzetek','Job ID','REQ-'+rid,
+  'Salary','job-description','job-details'].map(key=>{
+   const ix=detailHtml.toLowerCase().indexOf(key.toLowerCase());
+   return [key,ix<0?'':detailHtml.slice(Math.max(0,ix-170),Math.min(ix+260,detailHtml.length))
+     .replace(/\s+/g,' ').slice(0,430)];
+}));
+const check={status:detailResponse.status,bytes:Buffer.byteLength(detailHtml),
+  idVerified:detailHtml.includes('REQ-'+rid),
+  h1:(detailHtml.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||'').replace(/<[^>]+>/g,'').trim().slice(0,180),
+  ldTypes:structured.map(x=>x['@type']||x['@graph']?.map(y=>y['@type'])).slice(0,6),
+  snippets};
+console.log('NOVARTIS_URADNI_DETAIL_PROBE '+JSON.stringify(check));
+if (!check.idVerified||!check.h1)throw Error('Novartis: ID/naslov detail ni potrjen');
+
