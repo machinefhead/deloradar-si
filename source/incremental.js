@@ -104,3 +104,25 @@ export function mergeNovartisSnapshot(baseline, result, now = new Date().toISOSt
       job.url.match(/\/req-(\d{6,12})-/i)?.[1] === job.id.slice(9),
   }, now);
 }
+
+
+// Izoliran EURES zajem. Drugi portali ostanejo dobesedno nespremenjeni,
+// nove preverjene ID-je in čas dejanskega iskanja ohranimo v discovery.
+export function mergeEuresSnapshot(baseline, result, now = new Date().toISOString()) {
+  if (!result?.checkedAt || typeof result.checkedAt !== 'object' ||
+      !result.stats) throw Error('EURES: manjka preverjena evidenca ciljne posodobitve');
+  const verified = (result.jobs || []).filter(job =>
+    Boolean(job.company && job.description && job.title && job.location));
+  const merged = mergeSourceSnapshot(baseline, {
+    jobs: verified, progress: result.stats,
+  }, {
+    id: 'eures', name: 'EURES',
+    url: 'https://europa.eu/eures/portal/jv-se/search?locationCodes=si&lang=sl',
+    plannedNames: ['EURES (Slovenija)'],
+    validate: job => /^eures:[A-Za-z0-9_-]{8,180}$/.test(job.id) &&
+      job.url === 'https://europa.eu/eures/portal/jv-se/jv-details/' +
+        encodeURIComponent(job.id.slice(6)) + '?lang=sl',
+  }, now);
+  return { ...merged, discovery: { ...merged.discovery,
+    euresSearchAt: now, euresCheckedAt: result.checkedAt } };
+}
