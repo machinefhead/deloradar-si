@@ -25,6 +25,7 @@ import { getTelekom, TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
 import { getA1, A1_SOURCE, A1_URL } from './a1.js';
 import { getPetrol, PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { getT2, T2_SOURCE, T2_URL } from './t2.js';
+import { getNovartis, NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
@@ -74,6 +75,7 @@ const SOURCES = [
   { id: 'a1', name: A1_SOURCE, url: A1_URL },
   { id: 'petrol', name: PETROL_SOURCE, url: PETROL_URL },
   { id: 't2', name: T2_SOURCE, url: T2_URL },
+  { id: 'novartis', name: NOVARTIS_SOURCE, url: NOVARTIS_URL },
   { id: 'linkedin', name: LINKEDIN_SOURCE, url: 'https://www.linkedin.com/jobs/' },
   ...EMPLOYER_MIRRORS.map(item => ({ id: 'mirror_' + item.id, name: item.name, url: item.url })),
   { id: 'recruitee_merkur', name: 'Merkur zavarovalnica', url: 'https://merkurzavarovalnica.recruitee.com/' },
@@ -782,7 +784,7 @@ async function collect() {
   if (cached && Date.now() - cachedAt < CACHE_MS) return cached;
   previousSnapshotPromise = undefined;
   const baseline = await previousSnapshot();
-  let zrszDiagnostics, linkedinResult, mjobResult, krkaResult, telekomResult, a1Result;
+  let zrszDiagnostics, linkedinResult, mjobResult, krkaResult, telekomResult, a1Result, novartisResult;
   const collectors = [
     () => getOptius(), () => getKariera(), () => getGov(), () => getAtama(),
     () => getPublicTrenkwalder(), () => getAgado(), () => getAdecco(), () => getRekruter(),
@@ -811,6 +813,10 @@ async function collect() {
   () => getTelekom().then(result => { telekomResult = result; return result.jobs; }),
   () => getA1().then(result => { a1Result = result; return result.jobs; }),
   () => getPetrol().then(result => result.jobs), () => getT2().then(result => result.jobs),
+  () => getNovartis({ previous: baseline.jobs || [],
+    maxDetails: Math.min(20, detailLimit('NOVARTIS_MAX_DETAILS', 8)) }).then(result => {
+    novartisResult = result; return result.jobs;
+  }),
   async () => {
     linkedinResult = await getLinkedinViaDelovnaMesta({
       previous: baseline.jobs || [], previousState: baseline.discovery?.delovnamestaLinkedin || {},
@@ -860,6 +866,7 @@ async function collect() {
     if (s.id === 'krka' && krkaResult) s.krka = krkaResult.progress;
     if (s.id === 'telekom' && telekomResult) s.telekom = telekomResult.progress;
     if (s.id === 'a1' && a1Result) s.a1 = a1Result.progress;
+    if (s.id === 'novartis' && novartisResult) s.novartis = novartisResult.progress;
     if (s.id === 'linkedin' && linkedinResult) s.scanProgress = linkedinResult.progress;
   }
   const live = id => merged.sources.some(s => s.id === id && s.status === 'live');
