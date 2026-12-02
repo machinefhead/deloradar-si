@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { MJOB_SOURCE, parseMjobSitemap, parseMjobDetail, getMjob } from '../source/mjob.js';
+import { MJOB_SOURCE, parseMjobSitemap, parseMjobDetail, planMjobDetails, getMjob } from '../source/mjob.js';
 
 const sitemap = '<?xml version="1.0"?><urlset>' +
   [264665, 264664, 264665].map(id => `<url><loc>https://mjob.si/jobi-studentsko-delo/podrobnosti/${id}</loc></url>`).join('') +
@@ -63,4 +63,30 @@ await assert.rejects(getMjob({ fetchText: async url => {
   throw Error('HTTP 403');
 }, minimum: 2, maxDetails: 1, pauseMs: 0 }), /403/, 'Zavrnitev dostopa mora ustaviti uvoz');
 await assert.rejects(getMjob({ maxDetails: 51 }), /prevelika/);
+
+// Preverjanje ne sme trajno stradati starejših ID-jev, ko se vrh sitemapa obnavlja.
+const manyIds = Array.from({ length: 20 }, (_, i) => String(264665 - i));
+const currentTime = Date.parse('2026-12-02T13:00:00Z');
+const fairFirst = planMjobDetails(manyIds, {}, 8, currentTime);
+assert.deepEqual(fairFirst.todo.slice(0, 6), manyIds.slice(0, 6));
+assert.deepEqual(fairFirst.todo.slice(6), [manyIds[19], manyIds[18]]);
+assert.equal(fairFirst.backlog, 2);
+assert.equal(new Set(fairFirst.todo).size, 8);
+const fairSecond = planMjobDetails(manyIds,
+  Object.fromEntries(fairFirst.todo.map(id => [id, '2026-12-02T13:00:00Z'])), 8, currentTime);
+assert.deepEqual(fairSecond.todo.slice(0, 6), manyIds.slice(6, 12));
+assert.deepEqual(fairSecond.todo.slice(6), [manyIds[17], manyIds[16]]);
+assert.ok(!fairSecond.todo.some(id => fairFirst.todo.includes(id)),
+  'Preverjeni oglasi se pred potekom predpomnilnika ne zahtevajo znova');
+assert.deepEqual(planMjobDetails(manyIds, {}, 0, currentTime).todo, []);
+assert.deepEqual(planMjobDetails(manyIds.slice(0, 3), {}, 8, currentTime).todo,
+  manyIds.slice(0, 3), 'Majhen nabor ne ustvarja dvojnih zahtev');
+const refreshing = planMjobDetails(manyIds,
+  { [manyIds[4]]: '2026-11-01T10:00:00Z',
+    [manyIds[5]]: '2026-11-02T10:00:00Z' }, 8, currentTime);
+assert.equal(refreshing.refreshed, 2);
+assert.equal(refreshing.todo.length, 8);
+assert.ok(refreshing.todo.includes(manyIds[4]) && refreshing.todo.includes(manyIds[5]));
+assert.throws(() => planMjobDetails(manyIds, {}, 51, currentTime), /neveljaven načrt/);
+
 console.log('Mjob: javni sitemap, izvirni ID-ji, varni opisi, predpomnilnik, omejitve in 404: uspešno.');
