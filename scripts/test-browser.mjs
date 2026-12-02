@@ -86,6 +86,20 @@ try {
       'Število oglasov mora biti pri vseh virih poravnano v isti desni koloni');
     assert.equal(await page.locator('#sourceInsights').evaluate(element => element.open), false,
       'Podrobnosti in dvojniki so privzeto ločeni in zaprti');
+    const detailsLayout = await page.evaluate(() => {
+      const area = document.querySelector('#sourceInsights').getBoundingClientRect();
+      const main = document.querySelector('.mainpanel').getBoundingClientRect();
+      const aside = document.querySelector('.sidebar').getBoundingClientRect();
+      return { x: area.left, width: area.width, mainX: main.left,
+        mainWidth: main.width, sidebarWidth: aside.width };
+    });
+    assert.ok(Math.abs(detailsLayout.x - detailsLayout.mainX) < 3 &&
+      Math.abs(detailsLayout.width - detailsLayout.mainWidth) < 3,
+      'Podrobnosti zajema morajo biti v širokem glavnem stolpcu pod oglasi');
+    if (viewport.width > 770) assert.ok(detailsLayout.width > detailsLayout.sidebarWidth,
+      'Tehnična poročila ne smejo biti stisnjena v ozko stransko vrstico');
+    assert.equal(await page.locator('#notice .notice').count(), 0,
+      'Stalen opozorilni pas ne sme ponavljati težav posameznih virov');
     await page.locator('#sourceInsights > summary').click();
     assert.match(await page.locator('#sourceInsightsBody').innerText(), /ZRSZ|LinkedIn|Verjetni dvojniki/,
       'Razširljive tehnične podrobnosti zajema morajo ostati dostopne');

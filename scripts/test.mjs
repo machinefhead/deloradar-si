@@ -13,6 +13,17 @@ assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[c
 assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '12'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 12 podrobnosti');
 import { page } from '../source/page.js';
+assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
+assert.match(page, /cache:'no-cache'/,
+  'Oglase osveži s ponovnim preverjanjem predpomnilnika');
+assert.doesNotMatch(page, /\?v='\+Date\.now\(\)/,
+  'Vsako odpiranje ne sme siliti v prenos velikega JSON z novim naslovom');
+assert.doesNotMatch(page, /Povezujem se s portali|Pozor: .*zadnji zajem ni uspel/,
+  'Stran ne sme zavajajoče navajati povezovanja z vsemi portali ali vsiljevati opozorila');
+assert.match(page, /class="sourceinsights capture-details" id="sourceInsights"/,
+  'Podrobnosti zajema imajo lasten širok razdelek');
+assert.ok(page.indexOf('id="sourceInsights"') > page.indexOf('id="jobRows"'),
+  'Podrobnosti so pod tabelo in ne znotraj ozke stranske vrstice');
 import { planAdeccoIncremental } from '../source/collector.js';
 import { markLikelyDuplicates } from '../source/duplicates.js';
 const adeccoNow = Date.parse('2026-11-25T12:00:00Z');
@@ -234,13 +245,15 @@ sourceContext.sources[1].status = 'error';
 sourceContext.sourceRender();
 assert.equal(sourceElements.get('sourceSummary').textContent, '2 od 3 virov dosegljivih');
 assert.match(sourceElements.get('sourceStatus').innerHTML, /Ni odziva/);
-assert.match(sourceElements.get('notice').innerHTML, /EURES/, 'Napaka mora biti vidna med stanjem virov');
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /Neosveženi viri:[\s\S]*EURES/, 'Napaka mora biti v razširljivem stanju virov');
+assert.equal(sourceElements.get('notice').innerHTML, '', 'Napake posameznih virov ne prikazuj v opozorilnem pasu');
 sourceContext.sources[1].status = 'stale';
 sourceContext.sources[1].lastSuccessAt = '2026-11-27T01:02:27Z';
 sourceContext.sources[1].lastAttempts = 2;
 sourceContext.sourceRender();
 assert.match(sourceElements.get('sourceStatus').innerHTML, /25 ohranjenih oglasov/);
-assert.match(sourceElements.get('notice').innerHTML, /Ohranjenih je 25/);
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /EURES: 25 ohranjenih oglasov/);
+assert.equal(sourceElements.get('notice').innerHTML, '', 'Ohranjene oglase pojasnimo v podrobnostih, ne nad tabelo');
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /zadnji uspešni zajem/);
 assert.equal(sourceElements.get('sourcesNum').textContent, 3);
 sourceContext.sources.push(
