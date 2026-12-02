@@ -45,7 +45,8 @@ export function findZrszHistoricalCandidates(jobs, verified = [], eures = []) {
   for (const job of missing) {
     const a = official.values.get(job.reference);
     const b = auxiliary.values.get(job.reference);
-    if (a && b && a !== b) {
+    if (official.conflicts.has(job.reference) || auxiliary.conflicts.has(job.reference) ||
+        (a && b && a !== b)) {
       stats.conflictingHistory++;
       continue;
     }

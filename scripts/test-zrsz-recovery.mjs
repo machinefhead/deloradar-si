@@ -9,6 +9,7 @@ const jobs = [
   pending('IE20001'), pending('RJ90001'), pending('RJ90002'),
   pending('RJ90003'), pending('RJ90004'), pending('RJ90005'),
   pending('RJ90006'), pending('RJ90007'), pending('RJ90008'),
+  pending('RJ90013'),
   pending('RJ90009', { zrszIdCandidate: '3500019' }),
   pending('RJ90010', { zrszIdStatus: 'mismatch-detail' }),
   pending('RJ90011', { id: 'another-id' }),
@@ -40,12 +41,13 @@ const result = findZrszHistoricalCandidates(jobs, verified, eures);
 assert.deepEqual(result.candidates.map(c => [c.reference, c.idp, c.source]), [
   ['IE20001', '3500001', 'historical-official'],
   ['RJ90001', '3500002', 'historical-official'],
+  ['RJ90003', '3500004', 'historical-official'],
   ['RJ90007', '3500007', 'historical-eures'],
 ]);
-assert.equal(result.stats.withoutCandidate, 9);
-assert.equal(result.stats.historicalOfficial, 2);
+assert.equal(result.stats.withoutCandidate, 10);
+assert.equal(result.stats.historicalOfficial, 3);
 assert.equal(result.stats.euresOnly, 1);
-assert.equal(result.stats.conflictingHistory, 1);
+assert.equal(result.stats.conflictingHistory, 2);
 assert.equal(result.stats.idAlreadyConfirmedElsewhere, 1);
 assert.equal(result.stats.repeatedId, 2);
 assert.equal(result.stats.noHistory, 1);
