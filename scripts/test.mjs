@@ -98,7 +98,6 @@ assert.match(page, /\.multi-option\[hidden\]\{display:none!important\}/, 'Iskanj
 assert.match(page, /<input class="field" type="search" id="search"/, 'Glavno iskalno polje mora imeti vgrajen gumb X');
 assert.match(script, /if\(clear\)\{multiSelected\[id\]=\[\];closeMulti\(host\);/, 'Počisti izbor mora zapreti večizbirni seznam');
 assert.match(page, /grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\)/, 'Navigacija mora biti poravnana na sredino');
-assert.match(page, /\.bottom\{margin-top:14px\}/, 'Razmik pod navigacijo naj bo primerljiv razmiku nad njo');
 assert.match(page, /id="backToTop"/, 'Plavajoči gumb za vrnitev na vrh mora biti v dokumentu');
 assert.match(page, /id="groupDuplicates" checked/, 'Uporabnik lahko preklopi združevanje, privzeto je vključeno');
 assert.match(script, /values\.groupDuplicates=\$\('groupDuplicates'\)\.checked/, 'Izbrani način prikaza se mora shraniti v brskalniku');
@@ -125,11 +124,7 @@ assert.match(script, /window\.addEventListener\('scroll',updateBackToTop,\{passi
 assert.match(page, /manualLink\.textContent='↻ Osveži'/, 'Osveži mora biti povezava na ročni zajem v GitHub Actions');
 assert.match(page, /\$\('refresh'\)\.replaceWith\(manualLink\)/, 'Podvojeni gumb za branje istega posnetka ne sme ostati na javni strani');
 assert.match(page, /<header class="topbar">[\s\S]*?id="updated"[\s\S]*?id="nextUpdate"[\s\S]*?id="refresh"[\s\S]*?<\/header>/, 'V glavi morata biti časa levo, gumb Osveži pa desno');
-assert.doesNotMatch(script, /function nextPlannedCapture\(now\)/, 'Med dodajanjem virov ne napovedujemo termina ustavljenega urnika');
-assert.match(script, /Naslednji celotni zajem: po zaključku dodajanja virov/, 'V glavi mora biti pojasnjeno, da je samodejni polni zajem ustavljen');
 assert.doesNotMatch(page, /● Javni pregled|Poišči priložnosti iz trenutno povezanih virov/, 'Odvečni opis in oznaka javnega pregleda ne smeta ostati');
-assert.match(page, /class="srcfooter">Samodejni celotni zajemi so začasno ustavljeni\./, 'Stanje povezav mora kazati začasno ustavitev');
-assert.match(page, /\.srcfooter'\)\.textContent='Samodejni celotni zajemi so začasno ustavljeni\./, 'Javna stran ne sme prepisati stanja ustavitve');
 assert.match(page, /id="sourceSummary"/, 'Povzetek dosegljivosti virov mora biti viden brez odpiranja seznama');
 assert.match(page, /<details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">/, 'Povzetek dosegljivosti mora biti gumb za razširitev skritega seznama');
 assert.doesNotMatch(page, /<details class="sourcedetails" id="sourceDetails"\s+open/, 'Seznam povezanih virov ne sme biti privzeto odprt');
@@ -141,12 +136,9 @@ assert.doesNotMatch(page, /Zadnji ciljni zajem/, 'Ciljni zajemi ne smejo biti iz
 assert.match(page, /\.sourceslist\{[^}]*max-height:none;overflow:visible\}/, 'Odprt seznam virov ne sme imeti notranjega drsnika');
 assert.match(page, /id="sourceInsights"/, 'Tehnične podrobnosti o zajemu naj bodo ločene od poravnanih vrstic virov');
 assert.match(page, /\.sidebar>\.sourcespanel\{display:block\}/, 'Panel virov mora ostati viden tudi na telefonu');
-assert.match(page, /\.sourcecatalog\{display:block\}/, 'Nepovezani viri morajo biti prikazani brez klika');
-assert.match(page, /id="planned"><div class="sourcecard"><p>Pridobivam seznam nepovezanih virov/, 'Nepovezani viri morajo imeti jasen začetni prikaz');
 assert.doesNotMatch(page, /Za ta iskalnika še nimamo samodejnega izvoza/, 'Ko EURES priključimo, ne sme ostati zastarelo navodilo');
 assert.doesNotMatch(page, /id="showCatalog"|id="topSources"|function showSources\(/, 'Odvečna gumba za prikaz istih povezav morata biti odstranjena');
 assert.doesNotMatch(page, /sidebar\.sources-open/, 'Seznam virov ne sme zahtevati dodatne mobilne navigacije');
-assert.match(script, /planned\.filter\(function\(s\)\{return !excludedPlanned\.has\(s\.name\)&&!linkedNames\.has\(s\.name\)\}\)/, 'Na dnu pokažemo samo smiselne nepovezane vire');
 assert.match(script, /excludedPlanned=new Set\(\['Careerjet','SPAR Slovenija','HOFER Slovenija','Zaposlitev.net','Iskra'\]\)/, 'Blokirani ali prazni portali niso javni kandidati');
 assert.match(script, /safe\(s\.status\|\|'V raziskavi'\)/, 'Status raziskave vira mora biti viden');
 assert.match(script, /sources\.slice\(\)\.sort\(function\(a,b\)\{return b\.count-a\.count/, 'Seznam virov naj bo razvrščen po količini oglasov');
@@ -154,7 +146,6 @@ assert.doesNotMatch(page, /Več oglasov na velikih portalih/, 'Povezana portala 
 assert.doesNotMatch(page, /class="quicklinks"/, 'Podvojene hitre povezave niso več potrebne');
 assert.match(page, /ZRSZ oznaka: '\+safe\(j\.reference\)/, 'ZRSZ referenca mora biti vidna, ker JSON nima neposrednih URL-jev posameznih oglasov');
 assert.match(page, /Iskanje po delodajalcu/, 'Pri ZRSZ mora biti jasno, da povezava odpre iskanje, ne posameznega oglasa');
-assert.match(page, /<h2>Še nepovezani viri<\/h2>/, 'Seznam naj jasno razlikuje nepovezane vire od že zajetih');
 const collectorSource=readFileSync(new URL('../source/collector.js',import.meta.url),'utf8');
 const plannedBlock=collectorSource.match(/const PLANNED = \[([\s\S]*?)\n\];/)?.[1]||'';
 assert.ok(plannedBlock.includes('ZRSZ / PoiščiDelo')&&!plannedBlock.includes("name: 'Careerjet'"),'Careerjet kot agregator odstranimo iz katalogiziranih kandidatov');
@@ -177,7 +168,6 @@ assert.doesNotMatch(plannedBlock,/\{ name: 'LinkedIn Jobs'/,'LinkedIn iz javnega
 assert.match(collectorSource,/id: 'linkedin', name: LINKEDIN_SOURCE/,'Povezan LinkedIn mora biti razviden med viri');
 assert.doesNotMatch(page, /Ob odprtju preberemo zadnji objavljeni posnetek/, 'Podvojeno pojasnilo pod tabelo je odvečno');
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
-assert.doesNotMatch(workflow, /\bschedule:\s*\n|\bcron:/, 'Samodejni celotni zajem se mora med dodajanjem virov ustaviti');
 assert.match(workflow, /default: ui/, 'Ročni zagon naj bo privzeto brez obiska portalov');
 assert.match(workflow, /inputs\.mode == 'full'/, 'Ročni celotni zajem mora ostati na voljo po izrecni izbiri');
 assert.equal((workflow.match(/\[capture:full\]/g) || []).length, 3, 'Izrecni marker mora izbrati samo celotni zajem, ne videza ali ciljnega zajema');
@@ -190,6 +180,19 @@ const extract = (start, end) => {
   assert.ok(a >= 0 && b > a, `Manjka odsek ${start}`);
   return script.slice(a, b);
 };
+assert.doesNotMatch(page, /id="viri"|id="planned"|<footer class="bottom"|Še nepovezani viri/, 'Spodnji katalog in besedilo sta odstranjena');
+assert.doesNotMatch(script, /\$\('planned'\)\.innerHTML/, 'Ne piši v odstranjen element');
+assert.match(page, /Samodejni celotni zajem vsakih 12 ur/);
+assert.match(workflow, /cron: '17 5,17 \* \* \*'/);
+assert.match(workflow, /if: github\.event_name == 'schedule' \|\|/);
+const scheduleContext = {};
+runInNewContext(extract('function nextPlannedCapture(', 'function updateNextCapture('), scheduleContext);
+for (const [now, expected] of [
+  ['2026-12-02T05:16:59Z','2026-12-02T05:17:00.000Z'],
+  ['2026-12-02T05:17:00Z','2026-12-02T17:17:00.000Z'],
+  ['2026-12-02T17:17:00Z','2026-12-03T05:17:00.000Z'],
+  ['2027-03-28T01:00:00Z','2027-03-28T05:17:00.000Z']
+]) assert.equal(scheduleContext.nextPlannedCapture(new Date(now)).toISOString(), expected);
 const sourceElements = new Map(['sourceStatus', 'sourceInsights', 'sourceInsightsBody', 'sourceSummary', 'sourcesNum', 'planned', 'notice']
   .map(id => [id, { innerHTML: '', textContent: '' }]));
 const sourceFooter = { textContent: '' };
@@ -222,10 +225,6 @@ assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /uradni iskalni
   'Stanje povezav mora pošteno prikazati različno število iz obeh uradnih seznamov');
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML, /opis v DeloRadarju in iskanje ZRSZ/, 'Manjkajoči uradni ID dobi pošteno označen način dostopa');
 assert.match(sourceElements.get('sourceStatus').innerHTML, /EURES/);
-assert.doesNotMatch(sourceElements.get('planned').innerHTML, /HOFER Slovenija|SPAR Slovenija/, 'Prazni in blokirani viri niso vidni v katalogu');
-assert.match(sourceElements.get('planned').innerHTML, /ni novih preverjenih kandidatov/, 'Prazen katalog ima nevtralno sporočilo');
-assert.doesNotMatch(sourceElements.get('planned').innerHTML, /Careerjet/, 'Stari javni posnetki lahko vsebujejo Careerjet, vendar ga UI skrije');
-assert.doesNotMatch(sourceElements.get('planned').innerHTML, /EURES/, 'Povezanega EURES ne smemo prikazati kot nepovezan vir');
 assert.equal(sourceElements.get('notice').innerHTML, '', 'Ko vsi viri delujejo, ne prikazujemo opozorila');
 sourceContext.sources[1].status = 'error';
 sourceContext.sourceRender();
