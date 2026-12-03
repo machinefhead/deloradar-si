@@ -132,6 +132,15 @@ export function parseOptiusDetails(html, job) {
     else if (heading.includes('pričakujemo') || heading.includes('zahtevamo')) details.requirements = content;
     else if (heading.includes('ponujamo') || heading.includes('nudimo')) details.benefits = content;
   }
+  // Dejanski kraj je objavljen v meta bloku iste preverjene strani.
+  for (const match of html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const value = text(match[1]).replace(/\s+/g, ' ').trim();
+    const place = value.match(/^Kraj dela\s*:?\s*(.{2,120})$/i);
+    if (place) {
+      details.location = place[1].trim();
+      break;
+    }
+  }
   return details.description ? details : null;
 }
 

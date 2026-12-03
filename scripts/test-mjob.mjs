@@ -28,6 +28,12 @@ assert.equal(parsed.deadline, '');
 assert.ok(parsed.description.includes('Sprejem strank'));
 assert.ok(!parsed.description.includes('kadri@example.com'));
 assert.equal(parsed.workSchedule, 'Popoldan');
+assert.equal(parsed.workHours,'Popoldan','Mjob: izvirni delovni čas je tudi skupno polje workHours');
+assert.equal(parseMjobDetail(detail(264665).replace('Pomagaj pri prodaji in pripravi izdelkov.',
+  'Pomagaj pri prodaji in pripravi izdelkov. Urna postavka je 9,3 € bruto, ob praznikih več.'),
+  '264665').salary,'9,3 € bruto/uro','Mjob: izrecno objavljena bruto urna postavka');
+assert.equal(parsed.salary,undefined,'Mjob: ne ugibaj plače brez javne navedbe');
+
 assert.equal(parsed.benefits, 'Fleksibilen urnik');
 assert.throws(() => parseMjobDetail(detail(264665), '264664'), /ne ustrezajo/);
 assert.throws(() => parseMjobDetail('<html><h1>Ni oglasa</h1></html>', '264665'), /ne ustrezajo/);
@@ -51,6 +57,9 @@ assert.equal(second.jobs.length, 2);
 assert.equal(second.progress.checked, 2);
 assert.equal(requested.length, 2, 'Ponovno uporabi predpomnilnik in preveri samo nov ID');
 assert.ok(second.jobs.some(job => job.id === first.jobs[0].id), 'Stari oglasi se pri ciljnem uvozu ohranijo');
+assert.ok(second.jobs.every(job=>job.workHours === 'Popoldan'),
+  'Mjob: že preverjeni oglasi brez novega HTTP dobijo skupno polje workHours');
+
 await assert.rejects(getMjob({ fetchText: fakeText, minimum: 2, maxDetails: 0,
   previousState: { total: 4 }, pauseMs: 0 }), /občutno krajši/);
 
