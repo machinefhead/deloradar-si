@@ -105,13 +105,13 @@ jobs:
           CAREERJET_DATA_API_KEY: ${{ secrets.CAREERJET_DATA_API_KEY }}
           DETAIL_OPTIUS_LIMIT: '8'
           DETAIL_KARIERA_LIMIT: '20'
-          DETAIL_MOJEDELO_LIMIT: '100'
+          DETAIL_MOJEDELO_LIMIT: '150'
           DETAIL_ZAPOSLITEV_LIMIT: '20'
           DETAIL_MANPOWER_LIMIT: '20'
           DETAIL_WHC_LIMIT: '24'
           LINKEDIN_DM_SCAN_LIMIT: '480'
           NOVARTIS_MAX_DETAILS: '16'
-          MJOB_NEW_LIMIT: '24'
+          MJOB_NEW_LIMIT: '36'
         run: npm run build
       - name: Preveri dejansko stran in deljive povezave
         if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
