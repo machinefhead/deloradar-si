@@ -37,6 +37,15 @@ assert.deepEqual(enrichedEures.workingLanguages,['sl','de']);
 assert.equal(enrichedEures.immediateStart,false);
 assert.equal(enrichedEures.benefits,'Prevoz na delo.');
 assert.equal(enrichedEures.salary,undefined,'EURES: brez zneska plače ne dodajaj plače');
+const compensated = normalizeEuresJob(hit,{...detail,jvProfiles:{hr:{
+  ...enrichedEuresProfile,
+  offeredRemunerationPackage:{remunerationBasisCode:'gross',
+    salaries:[{minimumSalary:1650,maximumSalary:2100,referenceSalary:null,
+      currencyCode:'EUR',payingIntervalCode:'MONTH',remunerationTypeCode:'gross'}]},
+}}},Date.parse('2026-11-25'));
+assert.deepEqual(compensated.salary,{currency:'EUR',unit:'MONTH',minValue:1650,maxValue:2100});
+assert.equal(compensated.salaryTypeCode,'gross');
+
 assert.ok(!JSON.stringify(enrichedEures).includes('ne-shranjuj@example.com'));
 
 const due = Date.parse('2026-12-20T00:00:00Z');
