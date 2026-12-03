@@ -129,3 +129,38 @@ if (process.argv.includes('--review')) {
     }
   }
 }
+
+
+// Meritev popolnosti: ne enačimo praznega polja z napako vira.
+// Izpis samo agregatov, brez novih zahtevkov ali spreminjanja oglasov.
+if (process.argv.includes('--review')) {
+  const has = value => Array.isArray(value) ? value.some(has)
+    : typeof value === 'string' ? Boolean(value.trim())
+    : typeof value === 'number' ? Number.isFinite(value)
+    : value && typeof value === 'object' ? Object.values(value).some(has) : false;
+  const fields = {
+    title: j => has(j.title),
+    company: j => has(j.company),
+    location: j => has(j.location) || has(j.locations),
+    description: j => has(j.description),
+    date: j => Number.isFinite(Date.parse(j.date || '')),
+    deadline: j => Number.isFinite(Date.parse(j.deadline || '')),
+    employmentType: j => has(j.employmentType),
+    duration: j => has(j.employmentDuration) || has(j.contractDuration) || has(j.duration),
+    workHours: j => has(j.workHours),
+    requirements: j => has(j.requirements),
+    education: j => has(j.education),
+    experience: j => has(j.experience),
+    salary: j => has(j.salary),
+    url: j => /^https:\/\//.test(j.url || ''),
+    directZrsz: j => /[?&]idp=\d{6,10}(?:\/|&|#|$)/.test(j.url || ''),
+  };
+  const measure = list => Object.fromEntries(Object.entries(fields)
+    .filter(([name]) => name !== 'directZrsz' || list.every(j => j.source === 'ZRSZ / PoiščiDelo'))
+    .map(([name, fn]) => [name, list.filter(fn).length]));
+  console.log('COMPLETENESS TOTAL ' + JSON.stringify({ count: jobs.length, populated: measure(jobs) }));
+  for (const [name, source] of [...bySource.entries()].sort((a,b) => b[1].jobs.length-a[1].jobs.length)) {
+    console.log('COMPLETENESS SOURCE ' + JSON.stringify({name, count: source.jobs.length, status: source.status, populated: measure(source.jobs)}));
+  }
+  console.log('COMPLETENESS FIELD KEYS ' + JSON.stringify([...new Set(jobs.flatMap(j => Object.keys(j)))].sort()));
+}
