@@ -1,4 +1,4 @@
-import { parseGovDetails,parseRekruterDetails } from '../source/job-enrichment.js';
+import { parseGovDetails,parseRekruterDetails,parseMercatorDetails,parseKolektorDetails } from '../source/job-enrichment.js';
 const snapshotUrl='https://machinefhead.github.io/deloradar-si/jobs.json';
 const resp=await fetch(snapshotUrl,{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
 if(!resp.ok || Number(resp.headers.get('content-length')||0)>35000000)throw Error('Ni javnega posnetka');
@@ -13,7 +13,7 @@ for(const [name,host] of targets){
  const response=await fetch(job.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{accept:'text/html','user-agent':'DeloRadar/0.1 (non-commercial job metadata index)'}});
  if(response.status!==200){console.log('DETAIL COMPLETION',JSON.stringify({name,status:response.status}));continue;}
  const html=await response.text();if(html.length>1900000)throw Error('Prevelik odgovor');
- const parsed=name==='GOV.SI'?parseGovDetails(html,job):name==='Rekruter'?parseRekruterDetails(html,job):null;
+ const parsed=name==='GOV.SI'?parseGovDetails(html,job):name==='Rekruter'?parseRekruterDetails(html,job):name==='Mercator'?parseMercatorDetails(html,job):name==='Kolektor'?parseKolektorDetails(html,job):null;
  const article=html.match(/<article\b[^>]*class=["'][^"']*(?:content|newsDetail)[^"']*["'][^>]*>([\s\S]*?)<\/article>/i);
  const body=article?.[1]||'';
  const headings=[...body.matchAll(/<h[1-5]\b[^>]*>([\s\S]*?)<\/h[1-5]>/gi)].map(m=>clean(m[1]).slice(0,100)).filter(Boolean);
