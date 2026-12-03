@@ -1,3 +1,5 @@
+import { parseOptiusDetails } from '../source/job-enrichment.js';
+import { parseMjobDetail } from '../source/mjob.js';
 // Največ dve javni podstrani. Izpis samo oznak objavljenih polj in tipov HTML.
 const resp=await fetch('https://machinefhead.github.io/deloradar-si/jobs.json',{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
 if(!resp.ok || Number(resp.headers.get('content-length')||0)>35000000)throw Error('Ni javnega posnetka');
@@ -19,6 +21,17 @@ for(const target of targets){
  const result=await fetch(job.url,{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{accept:'text/html','user-agent':'DeloRadar/0.1 (non-commercial job metadata index)'}});
  if(result.status!==200){console.log('FIELD PROBE',JSON.stringify({name:target.name,status:result.status}));continue;}
  const html=await result.text();if(html.length>1500000)throw Error('Prevelik odgovor');
+ if(target.name==='Optius'){
+   const parsed=parseOptiusDetails(html,job);
+   console.log('OPTIUS EXTRACT',JSON.stringify({name:target.name,location:parsed?.location||'',descriptionLength:String(parsed?.description||'').length}));
+ }
+ if(target.name==='Mjob (študentsko delo)'){
+   try{
+    const parsed=parseMjobDetail(html,job.id.slice(5));
+    console.log('MJOB EXTRACT',JSON.stringify({salary:parsed.salary||'',workHours:parsed.workHours||'',ratePhraseInDescription:/urna postavka/i.test(parsed.description)}));
+   }catch(error){console.log('MJOB EXTRACT',JSON.stringify({error:String(error.message||error).slice(0,110)}));}
+ }
+
  const found=[];
  for(const marker of target.markers){const index=html.toLocaleLowerCase('sl').indexOf(marker.toLocaleLowerCase('sl'));if(index<0)continue;
  const segment=html.slice(Math.max(0,index-240),index+360);
