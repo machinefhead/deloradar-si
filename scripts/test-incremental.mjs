@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
@@ -167,3 +167,9 @@ assert.throws(() => mergeEuresSnapshot(novartisMerged,
   { jobs: [], checkedAt: euresState, stats: { searchHits: 1 } }), /ni uspešno/);
 
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
+
+const dmJob = { id: 'dm:123456', source: 'dm Slovenija', company: 'dm Slovenija', title: 'Prodajalec', location: 'Maribor', url: 'https://www.dm-jobs.si/job/prodajalec/123456/' };
+const dmMerged = mergeDmSnapshot(previous, { jobs: [dmJob], progress: { checked: 1 } });
+assert.equal(dmMerged.sources.find(s => s.id === 'dm').count, 1);
+assert.equal(dmMerged.lastFullCheckedAt, previous.checkedAt);
+assert.throws(() => mergeDmSnapshot(previous, {jobs:[{...dmJob,url:'https://www.dm-jobs.si/job/prodajalec/999999/'}],progress:{}}), /neveljaven/);
