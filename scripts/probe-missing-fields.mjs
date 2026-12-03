@@ -25,6 +25,14 @@ for(const target of targets){
  found.push({marker,index,nearText:sanitize(segment).slice(0,170),
    tags:[...segment.matchAll(/<\/?(?:span|p|div|strong|li|dt|dd)\b[^>]*>/gi)].slice(0,9).map(m=>m[0].match(/^<\/?([a-z0-9]+)/i)?.[1])});
  }
+ if(target.name==='Optius'){
+ const matches=[...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(m=>sanitize(m[1]).slice(0,160)).filter(x=>/Kraj dela/i.test(x)).slice(0,6);
+ console.log('OPTIUS PLACE',JSON.stringify({matches}));
+ }
+ if(target.name==='Mjob (študentsko delo)'){
+ const at=html.indexOf('Urna postavka');
+ console.log('MJOB RATE CONTEXT',JSON.stringify({present:at>=0,preview:at>=0?sanitize(html.slice(Math.max(0,at-200),at+1000)).slice(0,650):''}));
+ }
  console.log('FIELD PROBE',JSON.stringify({name:target.name,status:200,markers:found,chars:html.length}));
  }catch(error){console.log('FIELD PROBE',JSON.stringify({name:target.name,error:String(error.message||error).slice(0,100)}));}
 }
