@@ -96,6 +96,7 @@ jobs:
           ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '30' || inputs.zrsz_links_limit }}
         run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
+        id: full_capture
         if: (github.event_name == 'schedule' && steps.freshness.outputs.skip_full != 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
         env:
           ZRSZ_OFFICIAL_HTTP_ENABLED: '1'
@@ -117,6 +118,9 @@ jobs:
           NOVARTIS_MAX_DETAILS: '16'
           MJOB_NEW_LIMIT: '36'
         run: npm run build
+      - name: Revizija števila oglasov in popolnosti polj po vsakem celotnem zajemu
+        if: steps.full_capture.outcome == 'success'
+        run: node scripts/audit-snapshot.mjs dist/jobs.json --review
       - name: Preveri dejansko stran in deljive povezave
         if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
         run: node scripts/test-browser.mjs
