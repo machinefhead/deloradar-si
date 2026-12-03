@@ -10,6 +10,7 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
+assert.match(pagesWorkflow, /NOVARTIS_MAX_DETAILS: '16'\s*\n\s*MJOB_NEW_LIMIT: '24'/, 'Redni Novartis zajem mora dovoliti 16 podrobnosti');
 assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '24'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 24 podrobnosti');
 import { page } from '../source/page.js';
