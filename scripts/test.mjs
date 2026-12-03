@@ -933,3 +933,34 @@ for (const rejection of ['HTTP 403', 'HTTP 429', 'HTTP 451']) {
   assert.equal(calls, 2, 'Pri ' + rejection + ' ustavi po prvi skupini zahtev');
   assert.equal(blocked.filter(job => Boolean(job.detailsCheckedAt)).length, 2);
 }
+
+
+// GOV.SI – obravnavamo samo uradni kanonični URL in posamezne strokovne sekcije.
+const { parseGovDetails, parseRekruterDetails } = await import('../source/job-enrichment.js');
+const govJob = {source:'GOV.SI',title:'Višji svetovalec',url:'https://www.gov.si/zbirke/delovna-mesta/visji-svetovalec/'};
+const govFixture = '<link rel="canonical" href="'+govJob.url+'"><article class="employment-page">'+
+  '<h2>Opis delovnega mesta</h2><p>Strokovno in razvojno delo v javni upravi.</p>'+
+  '<h2>Zahteve za prijavo</h2><p>Visoka izobrazba in računalniško znanje.</p>'+
+  '<h2>Delovne naloge</h2><ul><li>Priprava poročil</li><li>Sodelovanje</li></ul>'+
+  '<h2>Kontaktna oseba za dodatne informacije</h2><p>kontakt@example.com 031 111 222</p></article>';
+const govDetail = parseGovDetails(govFixture, govJob);
+assert.match(govDetail.description,/Strokovno in razvojno/);
+assert.match(govDetail.requirements,/Visoka izobrazba/);
+assert.match(govDetail.responsibilities,/Priprava poročil/);
+assert.ok(!JSON.stringify(govDetail).includes('kontakt@example.com'),'Ne zbiraj kontaktov fizičnih oseb');
+assert.equal(parseGovDetails(govFixture,{...govJob,url:'https://www.gov.si/zbirke/delovna-mesta/drugo/'}),null);
+const rekJob = {source:'Rekruter',id:'rekruter:8794771',title:'Operater CNC strojev - Dobova',
+  url:'https://zaposlitev.rekruter.si/jobs/8794771-operater-cnc-strojev-dobova'};
+const rekData={'@type':'JobPosting',title:rekJob.title,
+  description:'<p>Vzdrževanje CNC strojev in redno pregledovanje kakovosti. Pišite na oseba@example.com.</p>',
+  hiringOrganization:{name:'Industrija d.o.o.'},
+  jobLocation:{address:{addressLocality:'Dobova',addressCountry:'SI'}},
+  employmentType:'FULL_TIME',datePosted:'2026-12-01T10:00:00Z'};
+const rekFixture='<script type="application/ld+json">'+JSON.stringify(rekData)+'</script>';
+const rekDetail = parseRekruterDetails(rekFixture,rekJob,Date.parse('2026-12-03'));
+assert.equal(rekDetail.company,'Industrija d.o.o.');
+assert.equal(rekDetail.location,'Dobova');
+assert.equal(rekDetail.employmentType,'FULL_TIME');
+assert.equal(rekDetail.date,'2026-12-01T10:00:00.000Z');
+assert.ok(!rekDetail.description.includes('oseba@example.com'));
+assert.equal(parseRekruterDetails(rekFixture,{...rekJob,title:'Drug oglas'}),null);
