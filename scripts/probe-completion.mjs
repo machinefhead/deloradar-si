@@ -19,11 +19,11 @@ for(const [name,host] of targets){
  const headings=[...body.matchAll(/<h[1-5]\b[^>]*>([\s\S]*?)<\/h[1-5]>/gi)].map(m=>clean(m[1]).slice(0,100)).filter(Boolean);
  const selectors=[...body.matchAll(/<(?:div|section|p)\b[^>]*class=["']([^"']+)["'][^>]*>/gi)].map(m=>m[1]).filter(Boolean);
  if(name==='Mercator'){
- const m=body.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
- const cut=body.split(/<(?:div|form)\\b[^>]*class=["'][^"']*\\bjob-form\\b/i)[0].replace(/<h1\\b[^>]*>[\\s\\S]*?<\\/h1>/i,'');
+ const m=body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+ const cut=body.split(/<(?:div|form)\b[^>]*class=["'][^"']*\bjob-form\b/i)[0].replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i,'');
  console.log('MERCATOR WHY',JSON.stringify({title:job.title,heading:clean(m?.[1]),path:new URL(job.url).pathname,
    bodyLen:body.length,beforeFormLen:cut.length,beforeFormTextLen:clean(cut).length,
-   formAt:body.indexOf('job-form'),articleStartTags:[...body.slice(0,500).matchAll(/<([a-z0-9]+)\\b[^>]*>/gi)].slice(0,12).map(x=>x[1])}));
+   formAt:body.indexOf('job-form'),articleStartTags:[...body.slice(0,500).matchAll(/<([a-z0-9]+)\b[^>]*>/gi)].slice(0,12).map(x=>x[1])}));
  }
  const url=job.url;
  console.log('DETAIL COMPLETION',JSON.stringify({name,status:200,parserFields:parsed?Object.fromEntries(Object.entries(parsed).map(([k,v])=>[k,String(v).length])):[],
