@@ -5,6 +5,7 @@ on:
     branches: [main]
   schedule:
     - cron: '23 5,17 * * *'
+    - cron: '47 5,17 * * *' # Rezervni poskus, brez dvojnega celotnega zajema
   workflow_dispatch:
     inputs:
       mode:
@@ -59,6 +60,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      skip_full: ${{ steps.freshness.outputs.skip_full }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -70,6 +73,10 @@ jobs:
         run: npm ci
       - name: Preveri kodo
         run: npm test
+      - name: Prepreči podvojen celotni zajem pri rezervnem urniku
+        id: freshness
+        if: github.event_name == 'schedule'
+        run: node scripts/check-schedule-freshness.mjs >> "$GITHUB_OUTPUT"
       - name: Pripravi samo videz iz zadnjega javnega posnetka
         if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]') && !contains(github.event.head_commit.message, '[import:novartis]') && !contains(github.event.head_commit.message, '[import:dm]') && !contains(github.event.head_commit.message, '[import:eures]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
         run: npm run build:ui
@@ -89,7 +96,7 @@ jobs:
           ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '30' || inputs.zrsz_links_limit }}
         run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
-        if: github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
+        if: (github.event_name == 'schedule' && steps.freshness.outputs.skip_full != 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
         env:
           ZRSZ_OFFICIAL_HTTP_ENABLED: '1'
           ZRSZ_VERIFY_NEW_LIMIT: '60'
@@ -107,10 +114,13 @@ jobs:
           MJOB_NEW_LIMIT: '24'
         run: npm run build
       - name: Preveri dejansko stran in deljive povezave
+        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
         run: node scripts/test-browser.mjs
       - name: Configure Pages
+        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
+        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
@@ -121,6 +131,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    if: needs.build.outputs.skip_full != 'true'
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
