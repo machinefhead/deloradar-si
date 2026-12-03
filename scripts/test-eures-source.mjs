@@ -12,6 +12,42 @@ const job = normalizeEuresJob(hit, detail);
 assert.equal(job.location, 'Koper');
 assert.equal(job.description, 'Opis dela');
 assert.equal(job.euresSource, 'HZZ');
+const enrichedEuresProfile = {...detail.jvProfiles.hr,
+  numberOfPosts:2, positionScheduleCodes:['fulltime'],positionOfferingCode:'contracttohire',
+  requiredQualificationLevelCode:'1',workingLanguageCodes:['sl','de'],
+  immediateStartIndicator:false,
+  employmentPeriod:{startDate:Date.parse('2026-12-10T00:00:00Z'),
+    endDate:Date.parse('2027-03-10T00:00:00Z'),periodDescription:'3 mesece'},
+  offeredRemunerationPackage:{remunerationBasisCode:'gross',
+    salaries:[{minimumSalary:null,maximumSalary:null,referenceSalary:null}],
+    benefitsSummaries:[{otherBenefit:{description:'<p>Prevoz na delo.</p>'}}]},
+  personContacts:[{email:'ne-shranjuj@example.com'}],
+  applicationInstructions:[{phoneNumber:'031111222'}],
+};
+const enrichedEures = normalizeEuresJob(hit,{...detail,jvProfiles:{hr:enrichedEuresProfile}},
+  Date.parse('2026-11-25'));
+assert.equal(enrichedEures.openPositions,2);
+assert.equal(enrichedEures.workHours,'Polni delovni čas');
+assert.equal(enrichedEures.employmentType,'contracttohire');
+assert.equal(enrichedEures.contractDuration,'3 mesece');
+assert.equal(enrichedEures.employmentStartDate,'2026-12-10');
+assert.equal(enrichedEures.employmentEndDate,'2027-03-10');
+assert.equal(enrichedEures.educationLevelCode,'1');
+assert.deepEqual(enrichedEures.workingLanguages,['sl','de']);
+assert.equal(enrichedEures.immediateStart,false);
+assert.equal(enrichedEures.benefits,'Prevoz na delo.');
+assert.equal(enrichedEures.salary,undefined,'EURES: brez zneska plače ne dodajaj plače');
+const compensated = normalizeEuresJob(hit,{...detail,jvProfiles:{hr:{
+  ...enrichedEuresProfile,
+  offeredRemunerationPackage:{remunerationBasisCode:'gross',
+    salaries:[{minimumSalary:1650,maximumSalary:2100,referenceSalary:null,
+      currencyCode:'EUR',payingIntervalCode:'MONTH',remunerationTypeCode:'gross'}]},
+}}},Date.parse('2026-11-25'));
+assert.deepEqual(compensated.salary,{currency:'EUR',unit:'MONTH',minValue:1650,maxValue:2100});
+assert.equal(compensated.salaryTypeCode,'gross');
+
+assert.ok(!JSON.stringify(enrichedEures).includes('ne-shranjuj@example.com'));
+
 const due = Date.parse('2026-12-20T00:00:00Z');
 const dated = { ...detail, jvProfiles: { hr: { ...detail.jvProfiles.hr, lastApplicationDate: due } } };
 assert.equal(normalizeEuresJob(hit, dated, Date.parse('2026-11-25T12:00:00Z')).deadline, '2026-12-20');
