@@ -83,6 +83,34 @@ export function normalizeEuresJob(hit, detail, now = Date.now()) {
     profile.offeredRemunerationPackage : {};
   const salaryBasis = code(pay.remunerationBasisCode);
   if (salaryBasis) attrs.remunerationBasisCode = salaryBasis;
+
+  // Le dejansko objavljeni pozitivni zneski; null/0 nikoli ne pomenijo plače.
+  const positiveAmount = value => {
+    if (value === null || value === undefined || value === '' ||
+        (typeof value !== 'number' && typeof value !== 'string')) return null;
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 && number <= 100000000 ? number : null;
+  };
+  for (const entry of Array.isArray(pay.salaries) ? pay.salaries : []) {
+    if (!entry || typeof entry !== 'object') continue;
+    const min = positiveAmount(entry.minimumSalary);
+    const max = positiveAmount(entry.maximumSalary);
+    const reference = positiveAmount(entry.referenceSalary);
+    if (min === null && max === null && reference === null) continue;
+    const salary = {};
+    const currency = code(entry.currencyCode);
+    const unit = code(entry.payingIntervalCode);
+    if (currency) salary.currency = currency.toUpperCase();
+    if (unit) salary.unit = unit;
+    if (min !== null) salary.minValue = min;
+    if (max !== null) salary.maxValue = max;
+    if (reference !== null) salary.value = reference;
+    attrs.salary = salary;
+    const type = code(entry.remunerationTypeCode);
+    if (type) attrs.salaryTypeCode = type;
+    break;
+  }
+
   const publicText = value => readableJobText(value || '').replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
     .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').trim();
   const benefits = (Array.isArray(pay.benefitsSummaries) ? pay.benefitsSummaries : [])
