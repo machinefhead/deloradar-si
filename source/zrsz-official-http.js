@@ -363,13 +363,19 @@ export async function getZrszOfficialHttp(options = {}) {
   const [daily, listings] = await Promise.all([client.daily(), client.listings()]);
   const joined = matchZrszListingIds(daily.jobs, listings.jobs);
   console.log(`ZRSZ HTTP: JSON ${daily.jobs.length}, iskalnik ${listings.total}, enoličnih ID kandidatov ${joined.stats.matched}`);
+  const budget = options.maxNewDetails ?? 0;
+  const previous = options.previous || [];
+  const currentRefs = new Set(daily.jobs.map(job => job.reference));
+  const previousConfirmed = previous.filter(job => job.source === 'ZRSZ / PoiščiDelo' && job.zrszIdStatus === 'confirmed-detail');
+  const activePrevious = previousConfirmed.filter(job => currentRefs.has(job.reference));
   const verified = await verifyZrszFreshLinks(joined.jobs, { client,
-    previous: options.previous || [], maxNewDetails: options.maxNewDetails ?? 0 });
+    previous, maxNewDetails: budget - Math.floor(budget / 4) });
+  console.log('ZRSZ HTTP: prejšnjih potrjenih ' + previousConfirmed.length + ', še v dnevnem seznamu ' + activePrevious.length + ', ponovno uporabljenih ' + verified.stats.cached);
   console.log(`ZRSZ HTTP: ${verified.stats.cached} neposrednih povezav iz predpomnilnika, ` +
     `${verified.stats.verified} novih preverjenih, ${verified.stats.mismatched} neskladij, ` +
     `${verified.stats.errors} napak (${verified.stats.attempted}/${verified.stats.candidates} zahtevkov).`);
   const additional = await verifyZrszAmbiguousLinks(verified.jobs, { client, listings: listings.jobs,
-    previous: options.previous || [], maxNewDetails: Math.max(0, (options.maxNewDetails ?? 0) - verified.stats.attempted) });
+    previous: options.previous || [], maxNewDetails: verified.stats.stoppedForErrors ? 0 : Math.max(0, budget - verified.stats.attempted) });
   console.log(`ZRSZ HTTP: zahtevnejša ujemanja ${additional.stats.verified} potrjenih od ` +
     `${additional.stats.attempted} dodatnih HTTP preverjanj, ` +
     `${additional.stats.errors} napak; ${additional.stats.proposals} možnih ID-jev.`);
