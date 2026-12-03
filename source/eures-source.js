@@ -34,7 +34,9 @@ export function normalizeEuresJob(hit, detail, now = Date.now()) {
   if (!siLocations.length || !Object.keys(hit.locationMap || {}).some(x => x.toLowerCase() === 'si')) return null;
   const title = readableJobText(profile.title || hit.title);
   if (!title) return null;
-  const city = siLocations.map(x => x.cityName).find(x => x && !/^slovenija$/i.test(x)) || '';
+  const cities = [...new Set(siLocations.map(x => readableJobText(x.cityName || '').trim())
+    .filter(x => x && !/^slovenija$/i.test(x)))];
+  const city = cities.join(', ');
   const description = readableJobText(profile.description || hit.description);
   const deadlineStamp = profile.lastApplicationDate === null || profile.lastApplicationDate === undefined
     ? NaN : Number(profile.lastApplicationDate);
@@ -47,6 +49,7 @@ export function normalizeEuresJob(hit, detail, now = Date.now()) {
   return { id: 'eures:' + hit.id, source: 'EURES', title,
     company: readableJobText(profile.employer?.name || hit.employer?.name || ''),
     location: city || 'Slovenija (kraj ni naveden)',
+    ...(cities.length ? { locations: cities } : {}),
     locationConfidence: city ? 'city-confirmed' : 'country-only',
     ...(deadline ? { deadline } : {}),
     date: Number.isFinite(Date.parse(date)) ? date : '',
@@ -60,13 +63,38 @@ function norm(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function locationIsSpecific(value) {
+  const clean = norm(value);
+  return clean.length >= 3 && clean !== 'slovenija' &&
+    !/slovenija kraj ni naveden|kraj ni naveden/.test(clean);
+}
+
+function locationsOverlap(a, b) {
+  const parts = value => String(value || '').split(',').map(norm).filter(locationIsSpecific);
+  const aPlaces = parts(a), bPlaces = parts(b);
+  return aPlaces.some(x => bPlaces.some(y =>
+    x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ')));
+}
+
 export function excludeExistingEures(jobs, existingJobs = []) {
-  const seen = new Set(existingJobs.map(x => [norm(x.title), norm(x.company)].join('|')));
+  const known = new Map();
+  const group = j => [norm(j.title), norm(j.company)].join('|');
+  for (const job of existingJobs) {
+    const key = group(job);
+    if (!known.has(key)) known.set(key, []);
+    known.get(key).push(job);
+  }
   const unique = [], overlaps = [];
   for (const job of jobs) {
-    const key = [norm(job.title), norm(job.company)].join('|');
-    if (seen.has(key) && norm(job.company).length >= 3) overlaps.push(job);
-    else { unique.push(job); seen.add(key); }
+    const key = group(job), peers = known.get(key) || [];
+    const repeated = norm(job.company).length >= 3 && peers.some(old =>
+      !locationIsSpecific(job.location) || !locationIsSpecific(old.location) ||
+      locationsOverlap(old.location, job.location));
+    if (repeated) overlaps.push(job);
+    else {
+      unique.push(job);
+      known.set(key, [...peers, job]);
+    }
   }
   return { unique, overlaps };
 }
