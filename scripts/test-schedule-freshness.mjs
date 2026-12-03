@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { shouldSkipScheduledCapture as skip } from '../source/schedule-freshness.js';
+const at = Date.parse('2026-12-04T05:47:00Z');
+const snapshot = { checkedAt:'2026-12-04T05:46:00Z', lastFullCheckedAt:'2026-12-04T05:24:00Z', captureMode:'incremental' };
+assert.equal(skip(snapshot,at),true,'Rezervni zagon ne ponovi novega celotnega zajema');
+assert.equal(skip({...snapshot,lastFullCheckedAt:'2026-12-03T17:25:00Z'},at),false,'Po 12 urah novi zajem ni blokiran');
+assert.equal(skip({...snapshot,lastFullCheckedAt:''},at),false,'Inkrementalni zajem ne nadomesti celotnega');
+assert.equal(skip({captureMode:'full',checkedAt:'2026-12-04T05:24:00Z'},at),true);
+assert.equal(skip({lastFullCheckedAt:'invalid'},at),false);
+assert.equal(skip({lastFullCheckedAt:'2026-12-05T05:24:00Z'},at),false);
+assert.equal(skip(null,at),false);
+console.log('Rezervni 12-urni urnik: preverjanje svežine in varovalke OK');
