@@ -165,3 +165,12 @@ assert.deepEqual(planZrszVerification(urgentGroups, 3, '2026-12-20').queue
   'Ko ni bližnjih rokov, nadaljuj po starem vrstnem redu');
 
 console.log('OK: uradni ZRSZ HTTP ID-ji, varno povezovanje in zaščita dvojnikov');
+
+// Ciljni in redni zajem ne smeta ponovno zahtevati že zavrnjenega ali
+// nepopolno označenega kandidata, tudi če prejšnji posnetek ni na voljo.
+const ignoredStates = ['mismatch-detail', undefined, 'unknown'];
+const ignored = await verifyZrszFreshLinks(ignoredStates.map(status => ({ ...newCandidate, zrszIdStatus: status })), {
+  previous: [], maxNewDetails: 3, delayMs: 0,
+  client: { async detail() { throw Error('Neveljavno stanje ne sme sprožiti HTTP zahteve'); } },
+});
+assert.equal(ignored.stats.attempted, 0);
