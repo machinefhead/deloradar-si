@@ -10,12 +10,13 @@ import { getA1, A1_SOURCE } from '../source/a1.js';
 import { getPetrol, PETROL_SOURCE } from '../source/petrol.js';
 import { getT2, T2_SOURCE } from '../source/t2.js';
 import { getNovartis, NOVARTIS_SOURCE } from '../source/novartis.js';
+import { getDm } from '../source/next-sources.js';
 import { fetchEuresAdditional } from '../source/eures-source.js';
-import { mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
 
 const publicSnapshot = 'https://machinefhead.github.io/deloradar-si/jobs.json';
 const source = process.env.INCREMENTAL_SOURCE || 'mjob';
-assert.ok(['mjob', 'krka', 'telekom', 'a1', 'petrol', 't2', 'novartis', 'eures'].includes(source), 'Ciljni zajem za ta vir še ni pripravljen');
+assert.ok(['mjob', 'krka', 'telekom', 'a1', 'petrol', 't2', 'novartis', 'eures', 'dm'].includes(source), 'Ciljni zajem za ta vir še ni pripravljen');
 const maxDetails = Number(process.env.MJOB_NEW_LIMIT || 12);
 assert.ok(source !== 'mjob' || (Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 50),
   'Mjob: na en zagon dovoli največ 50 podrobnosti');
@@ -34,7 +35,7 @@ if (fixtureIndex >= 0) {
 }
 assert.ok(bytes.length > 100 && bytes.length <= 35_000_000, 'Javni posnetek je prazen ali prevelik');
 const previous = JSON.parse(bytes.toString('utf8'));
-const result = source === 'mjob' ? await getMjob({
+const result = source === 'dm' ? await getDm().then(jobs => ({ jobs, progress: { checked: jobs.length, pending: false } })) : source === 'mjob' ? await getMjob({
   previous: previous.jobs?.filter(j => j.source === MJOB_SOURCE),
   previousState: previous.discovery?.mjob, maxDetails,
 }) : source === 'krka' ? await getKrka() : source === 'telekom' ? await getTelekom() :
@@ -50,7 +51,7 @@ const result = source === 'mjob' ? await getMjob({
     maxPages: Number(process.env.NOVARTIS_MAX_PAGES || 10),
     allowPartial: process.env.NOVARTIS_DIAGNOSTIC_PARTIAL === '1',
   });
-const data = source === 'mjob' ? mergeMjobSnapshot(previous, result) :
+const data = source === 'dm' ? mergeDmSnapshot(previous, result) : source === 'mjob' ? mergeMjobSnapshot(previous, result) :
   source === 'krka' ? mergeKrkaSnapshot(previous, result) :
     source === 'telekom' ? mergeTelekomSnapshot(previous, result) :
       source === 'a1' ? mergeA1Snapshot(previous, result) :
@@ -62,7 +63,7 @@ await Promise.all([
   writeFile('dist/index.html', page, 'utf8'),
   writeFile('dist/jobs.json', JSON.stringify(data), 'utf8'),
 ]);
-const sourceName = source === 'mjob' ? MJOB_SOURCE : source === 'krka' ? KRKA_SOURCE :
+const sourceName = source === 'dm' ? 'dm Slovenija' : source === 'mjob' ? MJOB_SOURCE : source === 'krka' ? KRKA_SOURCE :
   source === 'telekom' ? TELEKOM_SOURCE : source === 'a1' ? A1_SOURCE :
     source === 'petrol' ? PETROL_SOURCE : source === 't2' ? T2_SOURCE :
     source === 'eures' ? 'EURES' : NOVARTIS_SOURCE;
