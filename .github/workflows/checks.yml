@@ -79,5 +79,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:dm]')
         run: node scripts/probe-dm.mjs
 
+      - name: Omejena revizija posameznih javnih opisov oglasov
+        if: contains(github.event.pull_request.title, '[probe:details]')
+        run: node scripts/probe-detail-coverage.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
