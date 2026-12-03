@@ -35,6 +35,18 @@ assert.equal(reuseRecentEuresJobs([{ ...previousEures[0], deadline: '2026-11-24'
 assert.equal(normalizeEuresJob(hit, { ...detail, source: 'ZRSZ' }), null);
 assert.equal(normalizeEuresJob(hit, { ...detail, jvProfiles: { hr: { locations: [{ countryCode: 'hr' }] } } }), null);
 assert.equal(excludeExistingEures([job], [{ title: 'VARILEC', company: 'delodajalec' }]).unique.length, 0);
+assert.equal(excludeExistingEures([job], [{ title:'VARILEC',company:'delodajalec',location:'Ljubljana' }]).unique.length,1,
+  'EURES: isto delovno mesto pri istem delodajalcu v drugem mestu ni dokazani dvojnik');
+assert.equal(excludeExistingEures([job], [{ title:'VARILEC',company:'delodajalec',location:'Koper, Obalno-kraška' }]).unique.length,0,
+  'EURES: mesto Koper se ujema tudi z razširjeno geografsko oznako');
+assert.equal(excludeExistingEures([{...job,location:'Ljubljana'},{...job,id:'eures:other',location:'Koper'}],[]).unique.length,2,
+  'EURES: več krajev istega poklica mora ostati dostopnih');
+const multiEures = normalizeEuresJob(hit,{...detail,jvProfiles:{hr:{...detail.jvProfiles.hr,
+  locations:[{countryCode:'si',cityName:'Koper'},{countryCode:'si',cityName:'Ljubljana'},
+    {countryCode:'hr',cityName:'Zagreb'}]}}});
+assert.deepEqual(multiEures.locations,['Koper','Ljubljana']);
+assert.equal(multiEures.location,'Koper, Ljubljana');
+
 
 const responses = [
   { numberRecords: 1, jvs: [hit] }, detail,
