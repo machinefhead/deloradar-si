@@ -10,7 +10,7 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
-assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '12'\s*\n\s*run: npm run build/,
+assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '24'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 12 podrobnosti');
 import { page } from '../source/page.js';
 assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
