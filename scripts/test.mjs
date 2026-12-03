@@ -964,3 +964,25 @@ assert.equal(rekDetail.employmentType,'FULL_TIME');
 assert.equal(rekDetail.date,'2026-12-01T10:00:00.000Z');
 assert.ok(!rekDetail.description.includes('oseba@example.com'));
 assert.equal(parseRekruterDetails(rekFixture,{...rekJob,title:'Drug oglas'}),null);
+
+// Ne objavljamo okrnjenega vira, kadar odpove samo ena od javnih strani.
+const { getOptius, getLidl, getNove } = await import('../source/collector.js');
+const rssForAll = '<rss><channel><item><link>https://www.optius.com/iskalci/prosta-delovna-mesta/test</link><title>Test</title></item></channel></rss>';
+await assert.rejects(getOptius({
+  maxDetails:0, getPreviousJobs:async()=>[],
+  fetchText:async url => url.includes('regija=12') ? Promise.reject(Error('HTTP 503')) : rssForAll,
+}),/11\/12 regionalnih RSS/,'Delni regionalni RSS ne sme izbrisati starih oglasov');
+const secondLidlUrl = lidlUrl.replace('770466','770467');
+await assert.rejects(getLidl({
+  now: Date.parse('2026-11-22'),pauseMs:0,
+  fetchText:async url => url.includes('sitemap-jobs.xml') ?
+    '<urlset><url><loc>'+lidlUrl+'</loc></url><url><loc>'+secondLidlUrl+'</loc></url></urlset>' :
+    url===secondLidlUrl ? Promise.reject(Error('HTTP 503')) : lidlHtml,
+}),/nepopoln zajem/,'Lidl ne sme objaviti le dela sitemapa');
+const secondNoveUrl = noveUrl.replace('elektricarji-in-monterji-m-z','serviserji-in-monteri-m-z');
+await assert.rejects(getNove({
+  now:Date.parse('2026-11-22'),
+  fetchText:async url => url.includes('wp-sitemap-posts-job_listing') ?
+    '<urlset><url><loc>'+noveUrl+'</loc></url><url><loc>'+secondNoveUrl+'</loc></url></urlset>' :
+    url===secondNoveUrl ? Promise.reject(Error('HTTP 503')) : noveHtml,
+}),/nepopoln zajem/,'Nove zaposlitve ne smejo objaviti le dela sitemapa');

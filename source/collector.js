@@ -174,14 +174,15 @@ export function parseOptiusFeed(feed) {
   }
   return jobs;
 }
-async function getOptius() {
+export async function getOptius({ fetchText = getText, getPreviousJobs = previousJobs,
+  maxDetails = detailLimit('DETAIL_OPTIUS_LIMIT', 12) } = {}) {
   const jobsByUrl = new Map();
   let successful = 0;
   // Omejimo sočasne zahtevke, da ne obremenimo vira ob polurnem zajemu.
   for (let start = 0; start < OPTIUS_REGIONS.length; start += 3) {
     const batch = OPTIUS_REGIONS.slice(start, start + 3);
     const results = await Promise.allSettled(batch.map(([id]) =>
-      getText('https://www.optius.com/rss/?podrocje=&regija=' + id).then(parseOptiusFeed)));
+      fetchText('https://www.optius.com/rss/?podrocje=&regija=' + id).then(parseOptiusFeed)));
     results.forEach((result, i) => {
       if (result.status !== 'fulfilled') return;
       successful++;
@@ -194,10 +195,12 @@ async function getOptius() {
       }
     });
   }
-  if (!successful) throw Error('All Optius regional RSS feeds failed');
-  return enrichJobsProgressively([...jobsByUrl.values()], await previousJobs(), {
-    name: 'Optius', limit: detailLimit('DETAIL_OPTIUS_LIMIT', 12), concurrency: 2,
-    getDetails: job => getText(job.url), parseDetails: parseOptiusDetails,
+  if (successful !== OPTIUS_REGIONS.length) {
+    throw Error(`Optius: le ${successful}/${OPTIUS_REGIONS.length} regionalnih RSS; ohrani zadnji celotni posnetek vira`);
+  }
+  return enrichJobsProgressively([...jobsByUrl.values()], await getPreviousJobs(), {
+    name: 'Optius', limit: maxDetails, concurrency: 2,
+    getDetails: job => fetchText(job.url), parseDetails: parseOptiusDetails,
   });
 }
 async function getKariera() {
@@ -524,12 +527,13 @@ export function parseNoveJob(html, listing, now = Date.now()) {
     ...(fields.get('Izobrazba') ? { education: fields.get('Izobrazba') } : {}),
     ...(fields.get('Plačilo') ? { salary: readableJobText(fields.get('Plačilo')) } : {}) };
 }
-async function getNove() {
-  const listings = parseNoveSitemap(await getText('https://novezaposlitve.si/wp-sitemap-posts-job_listing-1.xml'));
+export async function getNove({ fetchText = getText, now = Date.now() } = {}) {
+  const listings = parseNoveSitemap(await fetchText('https://novezaposlitve.si/wp-sitemap-posts-job_listing-1.xml'));
   if (!listings.length) throw Error('Nove zaposlitve sitemap has no jobs');
-  const results = await Promise.allSettled(listings.map(async listing => parseNoveJob(await getText(listing.url), listing)));
-  const jobs = results.flatMap(r => r.status === 'fulfilled' && r.value ? [r.value] : []);
-  if (!results.some(r => r.status === 'fulfilled')) throw Error('Nove zaposlitve pages unavailable');
+  const results = await Promise.allSettled(listings.map(async listing => parseNoveJob(await fetchText(listing.url), listing, now)));
+  // Delni seznam iz trenutnega sitemapa ne sme prepisati celotnega vira.
+  if (results.some(r => r.status === 'rejected')) throw Error('Nove zaposlitve: nepopoln zajem podstrani; ohrani prejšnje oglase');
+  const jobs = results.flatMap(r => r.value ? [r.value] : []);
   return jobs;
 }
 export function parseLidlSitemap(xmlText) {
@@ -568,15 +572,16 @@ export function parseLidlJob(html, listing, now = Date.now()) {
     deadline: Number.isFinite(expiry) ? new Date(expiry).toISOString() : '', url: listing.url,
     ...jobPostingDetails(data) };
 }
-async function getLidl() {
-  const listings = parseLidlSitemap(await getText('https://kariera.lidl.si/sitemap-jobs.xml'));
+export async function getLidl({ fetchText = getText, now = Date.now(), pauseMs = 250 } = {}) {
+  const listings = parseLidlSitemap(await fetchText('https://kariera.lidl.si/sitemap-jobs.xml'));
   if (!listings.length) throw Error('Lidl sitemap has no job listings');
   const jobs = [];
   for (let start = 0; start < listings.length; start += 5) {
     const batch = await Promise.allSettled(listings.slice(start, start + 5).map(async listing =>
-      parseLidlJob(await getText(listing.url), listing)));
-    for (const result of batch) if (result.status === 'fulfilled' && result.value) jobs.push(result.value);
-    if (start + 5 < listings.length) await new Promise(resolve => setTimeout(resolve, 250));
+      parseLidlJob(await fetchText(listing.url), listing, now)));
+    if (batch.some(result => result.status === 'rejected')) throw Error('Lidl: nepopoln zajem podstrani; ohrani prejšnje oglase');
+    for (const result of batch) if (result.value) jobs.push(result.value);
+    if (start + 5 < listings.length && pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
   }
   if (!jobs.length) throw Error('Lidl job details unavailable');
   return jobs;
