@@ -196,7 +196,7 @@ export async function verifyZrszFreshLinks(jobs, {
   // En številčni ID se lahko pojavi kot kandidat pri več referencah.
   // Uradne podrobnosti preverimo samo enkrat in rezultat primerjamo z vsako.
   const eligible = updated.filter(job => job.source === 'ZRSZ / PoiščiDelo' &&
-    job.zrszIdStatus !== 'confirmed-detail' && job.zrszIdCandidateSource === 'ZRSZ listing' &&
+    job.zrszIdStatus === 'matched-listing-pending-detail' && job.zrszIdCandidateSource === 'ZRSZ listing' &&
     /^\d{6,10}$/.test(String(job.zrszIdCandidate)) &&
     rejected.get(job.reference) !== String(job.zrszIdCandidate));
   const groups = new Map();
