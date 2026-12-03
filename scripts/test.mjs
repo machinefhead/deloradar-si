@@ -916,3 +916,19 @@ assert.equal(parseAdeccoJobPreview('<script type="application/ld+json">'+JSON.st
 assert.equal(parseAdeccoJobPreview('<script type="application/ld+json">'+JSON.stringify({...adeccoData,hiringOrganization:{name:'Izrecno navedeno podjetje'}})+'</script>',adeccoSitemap[0],Date.parse('2026-11-22')).company,'Izrecno navedeno podjetje');
 assert.equal(mdDetail.contractDuration,'Določen čas');
 assert.equal(parseMojeDeloDetails({data:{...mdDetailFixture.data,employmentTypes:[{translation:'Nedoločen čas'},{translation:'Določen čas'}]}},{id:'mojedelo:5cb3187e-ae51-4db9-81a7-c30c131a6e40',title:'Operater na stroju'}).contractDuration,undefined);
+
+
+// Omejen vir ne sme dobivati nadaljnjih podrobnih zahtev po 403/429/451.
+for (const rejection of ['HTTP 403', 'HTTP 429', 'HTTP 451']) {
+  let calls = 0;
+  const blocked = await enrichJobsProgressively(
+    Array.from({ length: 10 }, (_, index) => ({
+      id: 'optius:bounded-' + index, source: 'Optius', title: 'Razpis ' + index,
+    })), [], {
+      name: 'preizkus omejitve', limit: 8, concurrency: 2, now: cacheTime,
+      getDetails: async () => { calls++; throw Error(rejection); },
+      parseDetails: () => ({ description: 'Ne sme se uporabiti' }),
+    });
+  assert.equal(calls, 2, 'Pri ' + rejection + ' ustavi po prvi skupini zahtev');
+  assert.equal(blocked.filter(job => Boolean(job.detailsCheckedAt)).length, 2);
+}

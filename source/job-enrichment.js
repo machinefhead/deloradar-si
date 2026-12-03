@@ -151,7 +151,7 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
   const previous = new Map(previousJobs.map(job => [job.id, job]));
   const results = jobs.map(job => ({ ...job }));
   const pending = [], refresh = [];
-  let cached = 0, updated = 0, failed = 0, deferred = 0;
+  let cached = 0, updated = 0, failed = 0, deferred = 0, attempted = 0;
   results.forEach((job, index) => {
     const older = previous.get(job.id);
     const reused = reuseJobDetails(job, older, now);
@@ -182,9 +182,17 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
       Object.assign(job, details, { detailsFetchedAt: new Date(now).toISOString() });
       return true;
     }));
+    attempted += slice.length;
     batch.forEach(result => result.status === 'fulfilled' && result.value ? updated++ : failed++);
+    // Uradni vir zavrne promet: takoj končaj ta vir, ne ponavljaj še preostalih zahtev.
+    if (batch.some(result => result.status === 'rejected' &&
+      /(?:^|\D)(?:401|403|429|451)(?:\D|$)|rate.limit|robots\.txt/i.test(
+        String(result.reason?.message || result.reason)))) {
+      console.warn('DeloRadar: ' + name + ' podrobnosti: vir je omejil dostop; ostale zahteve preskočene.');
+      break;
+    }
     if (start + concurrency < Math.min(queue.length, limit)) await new Promise(resolve => setTimeout(resolve, 120));
   }
-  console.log(`DeloRadar: ${name} podrobnosti: ${updated} pridobljenih/osveženih, ${cached} iz predhodnega zajema, ${failed} neuspešnih, ${deferred} začasno odloženih, ${Math.max(0, queue.length - limit)} za pozneje.`);
+  console.log(`DeloRadar: ${name} podrobnosti: ${updated} pridobljenih/osveženih, ${cached} iz predhodnega zajema, ${failed} neuspešnih, ${deferred} začasno odloženih, ${Math.max(0, queue.length - attempted)} za pozneje.`);
   return results;
 }
