@@ -106,3 +106,12 @@ assert.ok(regularNext.todo.every(id => !regularQuota.todo.includes(id)),
 assert.throws(() => planMjobDetails(manyIds, {}, 51, currentTime), /neveljaven načrt/);
 
 console.log('Mjob: javni sitemap, izvirni ID-ji, varni opisi, predpomnilnik, omejitve in 404: uspešno.');
+
+
+// Produkcijska omejitev 36 je še vedno pod trdo mejo 50 in ne podvaja ID-jev.
+const prodQuota = planMjobDetails(
+  Array.from({ length: 100 }, (_, i) => String(300000-i)), {}, 36, currentTime);
+assert.equal(prodQuota.todo.length, 36);
+assert.equal(prodQuota.latest, 27);
+assert.equal(prodQuota.backlog, 9);
+assert.equal(new Set(prodQuota.todo).size, 36);
