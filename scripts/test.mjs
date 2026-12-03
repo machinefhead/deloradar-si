@@ -506,6 +506,13 @@ const od=parseOptiusDetails(optiusHTML,optiusJob);
 assert.match(od.description,/• Popravila strojev/);
 assert.equal(od.requirements,'Poznavanje vezij');
 assert.equal(od.benefits,'Fleksibilno delo');
+const locationMarkup = optiusHTML.replace('</body>', '') +
+  '<ul><li><strong>Kraj dela:</strong> Škofja Loka</li></ul>';
+assert.equal(parseOptiusDetails(locationMarkup,optiusJob).location,'Škofja Loka',
+  'Optius: izrecno naveden kraj dela na potrjeni podstrani');
+assert.equal(parseOptiusDetails(locationMarkup,{...optiusJob,title:'Drug oglas'}),null,
+  'Optius: kraja ne prenašamo med oglasi');
+
 assert.equal(parseOptiusDetails(optiusHTML,{...optiusJob,url:'https://www.optius.com/iskalci/prosta-delovna-mesta/drug/'}),null,'Optius: preverimo kanonično povezavo');
 const mdDetailFixture={data:{id:'5cb3187e-ae51-4db9-81a7-c30c131a6e40',
   jobAdTranslations:[{title:'Operater na stroju',jobDescription:'<p>Menjava orodij.</p>',weOffer:'<p>Stabilna zaposlitev.</p>'}],
