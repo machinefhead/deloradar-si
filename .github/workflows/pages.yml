@@ -85,7 +85,7 @@ jobs:
       - name: Ciljno potrdi samo ZRSZ povezave brez novega zajema oglasov
         if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'zrsz_links')
         env:
-          ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '20' || inputs.zrsz_links_limit }}
+          ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '30' || inputs.zrsz_links_limit }}
         run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
         if: github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
