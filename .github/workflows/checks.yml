@@ -87,5 +87,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:optius]')
         run: node scripts/probe-optius-detail.mjs
 
+      - name: Javna struktura podstrani Mercator in Kolektor ter preverba novih parserjev
+        if: contains(github.event.pull_request.title, '[probe:completion]')
+        run: node scripts/probe-completion.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
