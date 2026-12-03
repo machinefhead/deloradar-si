@@ -6,6 +6,7 @@ const FIELDS = [
   'description', 'summary', 'responsibilities', 'requirements', 'benefits', 'skills',
   'employmentType', 'contractType', 'contractDuration', 'workHours', 'workplaceType',
   'workplaceAddress', 'education', 'experience', 'salary', 'incentives', 'jobCategory',
+  'location', 'locations', 'company',
   'deadline', 'detailsFetchedAt',
 ];
 
@@ -46,6 +47,11 @@ export function parseMojeDeloDetails(response, job) {
   };
   // Zapis o delodajalcu je lahko tudi osebni kontakt; uporabimo le podatke oglasa.
   if (!details.description && !details.summary && !details.requirements && !details.benefits) return null;
+  // Trajanje le, kadar ga izrecno določa besedilo vrste zaposlitve.
+  const types = details.employmentType.split('\n').map(s => s.trim());
+  const fixed = types.some(s => /\b(?:nedoločen|nedoločenega)\b/i.test(s));
+  const limited = types.some(s => /(?:^|[\s,])določen(?:ega)?(?:[\s,.]|$)/i.test(s));
+  if (fixed !== limited) details.contractDuration = fixed ? 'Nedoločen čas' : 'Določen čas';
   return Object.fromEntries(Object.entries(details).filter(([, value]) => !!value));
 }
 
@@ -152,6 +158,8 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
     const recentlyChecked = older?.detailsCheckedAt && Number.isFinite(Date.parse(older.detailsCheckedAt)) &&
       now >= Date.parse(older.detailsCheckedAt) && now - Date.parse(older.detailsCheckedAt) < 86400000;
     if (reused) {
+      // Svež seznam ima prednost pred starimi lokacijami in delodajalci.
+      for (const key of ['location', 'locations', 'company']) if (job[key]?.length) delete reused[key];
       Object.assign(job, reused);
       if (older.detailsCheckedAt) job.detailsCheckedAt = older.detailsCheckedAt;
       cached++;

@@ -909,3 +909,8 @@ const dmFixture = (start, length, total) => { const n=[]; const r=v=>(n.push(v),
 const dmFirst=dmFixture(0,10,11), dmSecond=dmFixture(10,1,11);
 assert.equal((await getDm({pauseMs:0,fetchText:async url=>url.includes('page=2')?dmSecond:dmFirst})).length,11);
 await assert.rejects(getDm({pauseMs:0,fetchText:async()=>dmFirst}),/nepopolna|podvojen/);
+
+assert.equal(parseAdeccoJobPreview('<script type="application/ld+json">'+JSON.stringify({...adeccoData,hiringOrganization:{name:'Izrecno navedeno podjetje'},jobLocation:[{address:{addressLocality:'Maribor',addressCountry:'SI'}},{address:{addressLocality:'Ptuj',addressCountry:'SI'}},{address:{addressLocality:'Graz',addressCountry:'AT'}}]})+'</script>',adeccoSitemap[0],Date.parse('2026-11-22')).location,'Maribor, Ptuj');
+assert.equal(parseAdeccoJobPreview('<script type="application/ld+json">'+JSON.stringify({...adeccoData,hiringOrganization:{name:'Izrecno navedeno podjetje'}})+'</script>',adeccoSitemap[0],Date.parse('2026-11-22')).company,'Izrecno navedeno podjetje');
+assert.equal(mdDetail.contractDuration,'Določen čas');
+assert.equal(parseMojeDeloDetails({data:{...mdDetailFixture.data,employmentTypes:[{translation:'Nedoločen čas'},{translation:'Določen čas'}]}},{id:'mojedelo:5cb3187e-ae51-4db9-81a7-c30c131a6e40',title:'Operater na stroju'}).contractDuration,undefined);
