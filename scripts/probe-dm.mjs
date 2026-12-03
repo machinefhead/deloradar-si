@@ -14,3 +14,10 @@ if (raw) {
 }
 try { console.log('dm veljavni oglasi', parseDmListings(html).length); }
 catch (error) { console.log('dm parser', error.message); }
+
+// Inspect public pagination controls and query keys, without guessing an endpoint.
+console.log('dm pagination markup', [...html.matchAll(/<(?:a|button|select|option)\b[^>]*>(?:[^<]{0,100})<\/(?:a|button|select|option)>/gi)].map(x=>x[0]).filter(x=>/pagination|page-size|pageSize|page=|next.page|naslednj|oglasov na stran/i.test(x)).slice(0,20).join('\n'));
+if (raw) {
+ const nodes = JSON.parse(raw);
+ console.log('dm pagination keys', JSON.stringify(nodes.filter(x=>x && !Array.isArray(x) && typeof x==='object').map(x=>Object.keys(x)).filter(k=>k.some(v=>/page|offset|limit/i.test(v))).slice(0,30)));
+}
