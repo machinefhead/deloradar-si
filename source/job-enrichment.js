@@ -196,3 +196,62 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
   console.log(`DeloRadar: ${name} podrobnosti: ${updated} pridobljenih/osveženih, ${cached} iz predhodnega zajema, ${failed} neuspešnih, ${deferred} začasno odloženih, ${Math.max(0, queue.length - attempted)} za pozneje.`);
   return results;
 }
+
+
+function stripPublishedContacts(value) {
+  return text(value).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g, '')
+    .replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+// GOV.SI: neposredna stran je preverjena s kanonično povezavo.
+// Podatke beremo le iz javnih vsebinskih odsekov; kontaktov ne izvažamo.
+export function parseGovDetails(html, job) {
+  if (job?.source !== 'GOV.SI' ||
+      !/^https:\/\/www\.gov\.si\/zbirke\/delovna-mesta\/[^/?#]+\/?$/.test(job.url || '')) return null;
+  const canonical = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];
+  if (!canonical || canonical.replace(/\/$/, '') !== job.url.replace(/\/$/, '')) return null;
+  const article = html.match(/<article\b[^>]*class=["'][^"']*\bemployment-page\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/i)?.[1];
+  if (!article) return null;
+  const details = {};
+  const blocks = [...article.matchAll(/<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>([\s\S]*?)(?=<h[2-4]\b|$)/gi)];
+  for (const block of blocks) {
+    const heading = stripPublishedContacts(block[2]).toLocaleLowerCase('sl');
+    const content = stripPublishedContacts(block[3]).slice(0, 12000);
+    if (!content) continue;
+    if (/^opis delovnega mesta/.test(heading)) details.description = content;
+    else if (/^delovne naloge/.test(heading)) details.responsibilities = content;
+    else if (/^zahteve za prijavo/.test(heading)) details.requirements = content;
+  }
+  return Object.keys(details).length ? details : null;
+}
+
+// Rekruter: JobPosting JSON-LD z uradne posamezne strani oglasov.
+// Naziv mora sovpadati z RSS; drugačen oglas nikoli ne podeduje podrobnosti.
+export function parseRekruterDetails(html, job, now = Date.now()) {
+  if (job?.source !== 'Rekruter' ||
+      !/^https:\/\/zaposlitev\.rekruter\.si\/jobs\/\d+-[^/?#]+\/?$/.test(job.url || '')) return null;
+  const postings = [...String(html).matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+    .flatMap(match => { try { return postingNodes(JSON.parse(match[1])).filter(isJobPosting); } catch { return []; } });
+  const posting = postings.find(p => sameJobTitle(p.title, job.title));
+  if (!posting) return null;
+  const details = jobPostingDetails(posting);
+  if (!details.description || details.description.length < 20) return null;
+  for (const key of ['description','requirements','responsibilities','benefits']) {
+    if (details[key]) details[key] = stripPublishedContacts(details[key]);
+  }
+  const company = text(posting.hiringOrganization?.name);
+  if (company) details.company = company.slice(0, 180);
+  const addresses = (Array.isArray(posting.jobLocation) ? posting.jobLocation : [posting.jobLocation])
+    .map(x => x?.address || {}).filter(a => {
+      const country = a?.addressCountry?.name || a?.addressCountry || '';
+      return !country || /^(SI|Slovenia|Slovenija)$/i.test(String(country));
+    });
+  const cities = [...new Set(addresses.map(a => text(a?.addressLocality)).filter(Boolean))];
+  if (cities.length) details.location = cities.join(', ').slice(0, 250);
+  const published = Date.parse(posting.datePosted || '');
+  if (Number.isFinite(published)) details.date = new Date(published).toISOString();
+  const due = Date.parse(posting.validThrough || '');
+  if (Number.isFinite(due) && due >= now) details.deadline = new Date(due).toISOString().slice(0, 10);
+  return details;
+}
