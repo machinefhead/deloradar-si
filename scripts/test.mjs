@@ -485,7 +485,7 @@ assert.ok(mockRows.every(row=>row.hidden===false), 'Po izbrisu iskalnega niza se
 
 const { parseGovListings, parseAtamaListings, parseOptiusFeed, parseTrenkwalderListings, parseAgadoListings, getAgado, parseAdeccoSitemap, parseAdeccoJobPreview, parseRekruterFeed, parseNoveSitemap, parseNoveJob, parseLidlSitemap, parseLidlJob, parseKolektorListings, parseMojeDeloConfig, parseMojeDeloJobs, parseZaposlitevInfoListings, zaposlitevInfoTotalPages, parseMercatorListings, parseIscideloListings, iscideloPages } = await import('../source/collector.js');
 const { parseZrszJson } = await import('../source/zrsz.js');
-const { parseDmListings, parseNovaPriloznostSitemap, parseNovaPriloznostJob } = await import('../source/next-sources.js');
+const { getDm, parseDmListings, parseNovaPriloznostSitemap, parseNovaPriloznostJob } = await import('../source/next-sources.js');
 const { parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, reuseJobDetails, enrichJobsProgressively } = await import('../source/job-enrichment.js');
 const karieraJob={source:'Kariera.si',title:'Izmenski vzdrževalec – elektrotehnik m/ž/d',url:'https://www.kariera.si/sl/delovno-mesto/kari123abc'};
 const karieraHTML='<h1>Izmenski vzdrževalec – elektrotehnik m/ž/d</h1><div class="details-post-data"><div class="post-block"><p>Stabilna proizvodnja.</p></div><div class="post-block"><h4 class="block-title">Glavne naloge:</h4><div><ul><li>Vzdrževanje opreme</li></ul></div></div><div class="post-block"><h4 class="block-title">Od kandidatov pričakujemo:</h4><div><ul><li>Izkušnje z elektroniko</li></ul></div></div><div class="post-block"><h4 class="block-title">Nudimo:</h4><div><ul><li>Redna zaposlitev</li></ul></div></div><a href="/sl/oddaj-prijavo/kari123abc">Prijava</a></div>';
@@ -903,3 +903,9 @@ assert.equal(careerjetProbeStatus('<html><h1>Zahtevano je preverjanje</h1></html
   'Careerjetovih zaščit ne zaobidemo');
 
 console.log('OK: filtri, straničenje, dodatni Manpower, ZRSZ JSON in pilotski parserji');
+
+// dm: dve strani, vključno z izločenimi prijavami, in zavrnitev ponovljene strani.
+const dmFixture = (start, length, total) => { const n=[]; const r=v=>(n.push(v),n.length-1); const jobs=Array.from({length},(_,i)=>{const id=String(300000+start+i);return r({jobId:r(id),title:r('Prodajalec'),jobInviteUrl:r('https://www.dm-jobs.si/job/prodajalec/'+id+'/')});}); n.push({count:r(total),jobs:r(jobs)});return '<script id="__NUXT_DATA__">'+JSON.stringify(n)+'</script>'; };
+const dmFirst=dmFixture(0,10,11), dmSecond=dmFixture(10,1,11);
+assert.equal((await getDm({pauseMs:0,fetchText:async url=>url.includes('page=2')?dmSecond:dmFirst})).length,11);
+await assert.rejects(getDm({pauseMs:0,fetchText:async()=>dmFirst}),/nepopolna|podvojen/);

@@ -26,7 +26,7 @@ async function getPublicText(url) {
   return content;
 }
 
-export function parseDmListings(html, now = Date.now()) {
+export function parseDmPage(html, now = Date.now()) {
   const raw = html.match(/<script\b[^>]*id=["']__NUXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
   if (!raw) throw Error('dm: javni seznam nima podatkov');
   const nodes = JSON.parse(raw);
@@ -37,10 +37,10 @@ export function parseDmListings(html, now = Date.now()) {
   const count = nodes[summary.count], references = nodes[summary.jobs];
   // Javni HTML ima največ 10 zapisov na stran. Dokler ni preverjeno
   // straničenje, ne prikazujemo nepopolnega nabora kot celotnega.
-  if (!Number.isInteger(count) || count < 0 || count > 500 || references.length !== count) {
+  if (!Number.isInteger(count) || count < 0 || count > 500 || references.length > count || references.length > 10 || (count > 0 && !references.length)) {
     throw Error('dm: nepopoln seznam; potrebno je straničenje');
   }
-  const jobs = new Map();
+  const jobs = new Map(), ids = new Set();
   for (const reference of references) {
     const item = nodes[reference];
     if (!item || typeof item !== 'object') throw Error('dm: neveljaven zapis oglasa');
@@ -50,6 +50,8 @@ export function parseDmListings(html, now = Date.now()) {
         !new RegExp('^https://www\\.dm-jobs\\.si/job/[^/]+/' + id + '/?$').test(url)) {
       throw Error('dm: neveljaven javni URL ali ID');
     }
+    if (ids.has(id)) throw Error('dm: podvojen ID na strani');
+    ids.add(id);
     // Samoiniciativne prijave niso razpisana prosta delovna mesta.
     if (/samoiniciativna prijava/i.test(title)) continue;
     const due = Date.parse(tidy(nodes[item.postEndDate]));
@@ -63,11 +65,35 @@ export function parseDmListings(html, now = Date.now()) {
     jobs.set(id, { id: 'dm:' + id, source: 'dm Slovenija', title, company: 'dm Slovenija',
       location: town, date: '', deadline: Number.isFinite(due) ? new Date(due).toISOString() : '', url });
   }
-  return [...jobs.values()];
+  return { count, ids: [...ids], jobs: [...jobs.values()] };
 }
 
-export async function getDm() {
-  return parseDmListings(await getPublicText(DM_LIST));
+export function parseDmListings(html, now = Date.now()) {
+  const page = parseDmPage(html, now);
+  if (page.ids.length !== page.count) throw Error('dm: nepopoln seznam; potrebno je straničenje');
+  return page.jobs;
+}
+
+export async function getDm({ fetchText = getPublicText, now = Date.now(), pauseMs = 300 } = {}) {
+  const first = parseDmPage(await fetchText(DM_LIST), now);
+  const ids = new Set(first.ids), jobs = new Map(first.jobs.map(j => [j.id, j]));
+  const pages = Math.ceil(first.count / 10);
+  if (pages > 10 || first.ids.length !== Math.min(first.count, 10)) throw Error('dm: nepopoln prvi seznam');
+  for (let page = 2; page <= pages; page++) {
+    if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
+    const url = new URL(DM_LIST);
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('perPage', '10');
+    const next = parseDmPage(await fetchText(url.href), now);
+    if (next.count !== first.count || next.ids.length !== Math.min(10, first.count - (page - 1) * 10)) throw Error('dm: nepopolna naslednja stran');
+    for (const id of next.ids) {
+      if (ids.has(id)) throw Error('dm: podvojen ID med stranmi');
+      ids.add(id);
+    }
+    for (const job of next.jobs) jobs.set(job.id, job);
+  }
+  if (ids.size !== first.count) throw Error('dm: nepopolno straničenje');
+  return [...jobs.values()];
 }
 
 export function parseNovaPriloznostSitemap(xml) {
