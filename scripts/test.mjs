@@ -987,3 +987,28 @@ await assert.rejects(getNove({
     '<urlset><url><loc>'+noveUrl+'</loc></url><url><loc>'+secondNoveUrl+'</loc></url></urlset>' :
     url===secondNoveUrl ? Promise.reject(Error('HTTP 503')) : noveHtml,
 }),/nepopoln zajem/,'Nove zaposlitve ne smejo objaviti le dela sitemapa');
+
+
+// Mercator: vsebinsko besedilo je pred prijavnim obrazcem, ne v njem.
+const {parseMercatorDetails,parseKolektorDetails}=await import('../source/job-enrichment.js');
+const merJob={source:'Mercator',title:'Prodajalec (m/ž)',url:'https://www.mercatorgroup.si/sl/kariera/prosta-delovna-mesta/prodajalec-123/'};
+const merHtml='<article class="content"><h1 class="title">Prodajalec (m/ž)</h1><p>Svetovanje kupcem in delo na blagajni v trgovini.</p>'+
+  '<ul><li>Skrb za zalogo</li></ul><div class="job-form"><p>Osebni telefon 031 111 222 in email@example.com</p></div></article>';
+const merParsed=parseMercatorDetails(merHtml,merJob);
+assert.match(merParsed.description,/Svetovanje kupcem/);
+assert.ok(!merParsed.description.includes('email@example.com'));
+assert.equal(parseMercatorDetails(merHtml,{...merJob,title:'Nekaj drugega'}),null);
+const kolJob={source:'Kolektor',title:'Gradbeni inženir – vodja gradbišča',
+  url:'https://www.kolektor.com/sl/o-nas/kadri-in-izobrazevanje/gradbeni-inzenir-vodja-gradbisca-2024-04-08'};
+const kolHtml='<link rel="canonical" href="'+kolJob.url+'"><article class="newsDetail">'+
+  '<h1>Gradbeni inženir – vodja gradbišča</h1><div class="summary"><p>Skrb za uspešno izvajanje gradbenih projektov.</p></div>'+
+  '<h2>Zaupali vam bomo naloge na naslednjih področjih:</h2><ul><li>Načrtovanje gradbišč</li></ul>'+
+  '<h2>Predstavi idealnega sodelavca se boste približali, če imate:</h2><p>Izkušnje z gradnjo.</p>'+
+  '<h2>Poleg dela v prijetnem delovnem okolju nudimo tudi:</h2><p>Izobraževanje in razvoj.</p>'+
+  '<h2>Ne spreglej</h2><p>Povsem drugo delovno mesto.</p></article>';
+const kolParsed=parseKolektorDetails(kolHtml,kolJob);
+assert.match(kolParsed.description,/Načrtovanje gradbišč/);
+assert.match(kolParsed.requirements,/Izkušnje z gradnjo/);
+assert.match(kolParsed.benefits,/Izobraževanje/);
+assert.ok(!kolParsed.description.includes('Povsem drugo'));
+assert.equal(parseKolektorDetails(kolHtml,{...kolJob,url:kolJob.url+'-drugo'}),null);
