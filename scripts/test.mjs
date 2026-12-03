@@ -9,6 +9,7 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
 // Prepreči dvojni zajem, če commit vsebuje oznaki za različna načina.
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '150'/, 'Dopolnjevanje MojeDelo naj obdeluje do 150 podrobnosti na 12h');
+assert.match(pagesWorkflow, /DETAIL_OPTIUS_LIMIT: '12'/, 'Optius podrobnosti morajo biti omejene na 12 na 12-urni zajem');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 assert.match(pagesWorkflow, /NOVARTIS_MAX_DETAILS: '16'\s*\n\s*MJOB_NEW_LIMIT: '36'/, 'Redni Novartis zajem mora dovoliti 16 podrobnosti');

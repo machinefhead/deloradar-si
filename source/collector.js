@@ -178,7 +178,7 @@ export async function getOptius({ fetchText = getText, getPreviousJobs = previou
   maxDetails = detailLimit('DETAIL_OPTIUS_LIMIT', 12) } = {}) {
   const jobsByUrl = new Map();
   let successful = 0;
-  // Omejimo sočasne zahtevke, da ne obremenimo vira ob polurnem zajemu.
+  // Omejimo sočasne zahtevke, da ne obremenimo vira ob 12-urnem zajemu.
   for (let start = 0; start < OPTIUS_REGIONS.length; start += 3) {
     const batch = OPTIUS_REGIONS.slice(start, start + 3);
     const results = await Promise.allSettled(batch.map(([id]) =>
@@ -199,7 +199,7 @@ export async function getOptius({ fetchText = getText, getPreviousJobs = previou
     throw Error(`Optius: le ${successful}/${OPTIUS_REGIONS.length} regionalnih RSS; ohrani zadnji celotni posnetek vira`);
   }
   return enrichJobsProgressively([...jobsByUrl.values()], await getPreviousJobs(), {
-    name: 'Optius', limit: maxDetails, concurrency: 2,
+    name: 'Optius', limit: maxDetails, concurrency: 1,
     getDetails: job => fetchText(job.url), parseDetails: parseOptiusDetails,
   });
 }
