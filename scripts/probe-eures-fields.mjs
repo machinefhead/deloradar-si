@@ -44,4 +44,20 @@ const structural = value => {
  return {kind:typeof value,value:typeof value==='number'?value:typeof value==='boolean'?value:String(value).slice(0,90)};
 };
 console.log('EURES FIELD SHAPES',JSON.stringify(Object.fromEntries(selected.map(k=>[k,structural(profile[k])]))));
+const packagePay=profile.offeredRemunerationPackage||{};
+const salary=Array.isArray(packagePay.salaries)?packagePay.salaries[0]||{}:{};
+const benefits=Array.isArray(packagePay.benefitsSummaries)?packagePay.benefitsSummaries[0]||{}:{};
+const describe = obj => Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,
+  v&&typeof v==='object'?{type:Array.isArray(v)?'array':'object',keys:Object.keys(v).slice(0,20)}:
+  {type:typeof v, length:typeof v==='string'?v.length:undefined}]));
+console.log('EURES PAY SHAPES',JSON.stringify({salary:describe(salary),benefits:describe(benefits),
+  employerWebsitePresent:Boolean(profile.employer?.website),
+  employmentPeriod:profile.employmentPeriod ? {
+    startDate:typeof profile.employmentPeriod.startDate,
+    endDate:typeof profile.employmentPeriod.endDate,
+    startDateText:typeof profile.employmentPeriod.startDateText,
+    endDateText:typeof profile.employmentPeriod.endDateText,
+    periodDescription:typeof profile.employmentPeriod.periodDescription,
+  }:null}));
+
 
