@@ -95,5 +95,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:fields]')
         run: node scripts/probe-missing-fields.mjs
 
+      - name: Preveri javna polja EURES brez objave
+        if: contains(github.event.pull_request.title, '[probe:eures-fields]')
+        run: node scripts/probe-eures-fields.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
