@@ -389,7 +389,10 @@ export function parseAdeccoJobPreview(html, listing, now = Date.now()) {
   try { data = JSON.parse(raw); } catch { return null; }
   if (Array.isArray(data)) data = data.find(item => item['@type'] === 'JobPosting');
   if (!data || data['@type'] !== 'JobPosting') return null;
-  const address = data.jobLocation?.address || {};
+  const addresses = (Array.isArray(data.jobLocation) ? data.jobLocation : [data.jobLocation]).map(place => place?.address || {});
+  const local = addresses.filter(address => { const country = address.addressCountry?.name || address.addressCountry || ''; return !country || /^(SI|Slovenia|Slovenija)$/i.test(String(country)); });
+  if (!local.length) return null;
+  const address = local[0];
   const country = address.addressCountry?.name || address.addressCountry || '';
   if (country && !/^(SI|Slovenia|Slovenija)$/i.test(String(country))) return null;
   const title = plain(data.title || '');
@@ -397,8 +400,8 @@ export function parseAdeccoJobPreview(html, listing, now = Date.now()) {
   const due = Date.parse(String(data.validThrough || '').trim());
   if (Number.isFinite(due) && due < now) return null;
   const published = Date.parse(data.datePosted || '');
-  return { id: listing.id, source: 'Adecco', title, company: '',
-    location: plain(address.addressLocality || address.location || ''),
+  return { id: listing.id, source: 'Adecco', title, company: typeof data.hiringOrganization?.name === 'string' ? plain(data.hiringOrganization.name) : '',
+    location: [...new Set(local.map(address => plain(address.addressLocality || address.location || '')).filter(Boolean))].join(', '),
     date: Number.isFinite(published) ? new Date(published).toISOString() : '',
     deadline: Number.isFinite(due) ? new Date(due).toISOString() : '', url: listing.url,
     ...jobPostingDetails(data) };
@@ -469,7 +472,7 @@ export function parseRekruterFeed(feed) {
     const locations = Array.from(block.matchAll(/<tt:location\b[^>]*>([\s\S]*?)<\/tt:location>/gi))
       .map(m => m[1]).filter(m => /^(SI|Slovenia|Slovenija)$/i.test(xml(m, 'tt:country')));
     if (!locations.length) continue;
-    const city = xml(locations[0], 'tt:city') || xml(locations[0], 'tt:name');
+    const city = [...new Set(locations.map(place => xml(place, 'tt:city') || xml(place, 'tt:name')).filter(Boolean))].join(', ');
     const posted = Date.parse(xml(block, 'pubDate'));
     jobs.push({ id: 'rekruter:' + id, source: 'Rekruter', title, company: '', location: city,
       date: Number.isFinite(posted) ? new Date(posted).toISOString() : '', deadline: '', url,
