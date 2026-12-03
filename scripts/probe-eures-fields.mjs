@@ -1,0 +1,30 @@
+// En sam iskalni odgovor in največ ena uradna EURES podrobnost, brez posnetka in kontakta oseb.
+import { euresSourceHint } from '../source/eures-source.js';
+const BASE='https://europa.eu/eures/api/jv-searchengine/public';
+async function json(url, options = {}) {
+ const resp=await fetch(url,{signal:AbortSignal.timeout(25000),...options});
+ if(!resp.ok)throw Error('EURES HTTP '+resp.status);
+ if(!(resp.headers.get('content-type')||'').includes('json'))throw Error('EURES: neveljaven tip odgovora');
+ if(Number(resp.headers.get('content-length')||0)>1000000)throw Error('EURES: prevelik odgovor');
+ const text=await resp.text();if(text.length>1000000)throw Error('EURES: predolg odgovor');
+ return JSON.parse(text);
+}
+const search = await json(BASE+'/jv-search/search',{
+ method:'POST', headers:{accept:'application/json','content-type':'application/json'},
+ body:JSON.stringify({page:1,resultsPerPage:50,sortSearch:'MOST_RECENT',keywords:[],locationCodes:['si'],
+ occupationUris:[],skillUris:[],requiredExperienceCodes:[],positionScheduleCodes:[],sectorCodes:[],
+ educationAndQualificationLevelCodes:[],positionOfferingCodes:[],euresFlagCodes:[],
+ otherBenefitsCodes:[],requiredLanguages:[],requestLanguage:'sl'})
+});
+if(!Array.isArray(search.jvs))throw Error('EURES: ni rezultatov iskanja');
+const hit=search.jvs.find(x=>x?.id&&euresSourceHint(x.id)!=='14');
+if(!hit){console.log('EURES FIELD PROBE',JSON.stringify({searched:search.jvs.length,nonZrszFound:false}));process.exit(0);}
+const detail=await json(BASE+'/jv/id/'+encodeURIComponent(hit.id)+'?requestLang=sl',{headers:{accept:'application/json'}});
+if(detail.id!==hit.id)throw Error('EURES: neujemajoč ID');
+const profile=detail.jvProfiles?.sl||Object.values(detail.jvProfiles||{})[0]||{};
+const fields={searched:search.jvs.length,nonZrszFound:true,source:detail.source,
+ detailKeys:Object.keys(detail).sort(),profileKeys:Object.keys(profile).sort(),
+ employerKeys:Object.keys(profile.employer||{}).sort(),
+ locationKeys:Object.keys(profile.locations?.[0]||{}).sort(),
+ contains: Object.fromEntries(['salary','remuneration','contractType','employmentType','education','experience','workHours','positionSchedule','skills','benefits','languages','lastApplicationDate','description'].map(name=>[name, profile[name]!==undefined]))};
+console.log('EURES FIELD PROBE',JSON.stringify(fields));
