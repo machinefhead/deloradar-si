@@ -83,14 +83,17 @@ async function publicHtml(url, fetchImpl) {
   if (response.status !== 200 || response.headers.get('location')) {
     throw Error(`T-2: uradni vir HTTP ${response.status}`);
   }
+  if (!(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+    throw Error('T-2: odgovor ni uradni HTML seznam');
+  }
   if (Number(response.headers.get('content-length') || 0) > 450_000) throw Error('T-2: prevelik odgovor');
   const html = await response.text();
-  if (html.length > 450_000) throw Error('T-2: prevelik HTML odgovor');
+  if (Buffer.byteLength(html) > 450_000) throw Error('T-2: prevelik HTML odgovor');
   return html;
 }
 
 export async function getT2({ fetchImpl = fetch, now = new Date().toISOString(), pauseMs = 500 } = {}) {
-  if (!Number.isFinite(Date.parse(now)) || !Number.isInteger(pauseMs) || pauseMs < 0) {
+  if (!Number.isFinite(Date.parse(now)) || !Number.isInteger(pauseMs) || pauseMs < 0 || pauseMs > 5000) {
     throw Error('T-2: neveljavni parametri');
   }
   const listed = parseT2Listing(await publicHtml(T2_URL, fetchImpl));

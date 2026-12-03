@@ -46,4 +46,11 @@ assert.deepEqual(requested, [T2_URL, url], 'Samo uradni seznam in en izvirni ogl
 assert.equal(importer.jobs.length, 1);
 assert.deepEqual(importer.progress, { checked: 1, total: 1, pending: false });
 await assert.rejects(getT2({ pauseMs: 0, fetchImpl: async () => response('Blokirano', 403) }), /HTTP 403/);
+
+await assert.rejects(getT2({ pauseMs: 0, fetchImpl: async () =>
+  new Response('{"error":"forbidden"}', { status: 200, headers: { 'content-type': 'application/json' } })
+}), /ni uradni HTML/);
+await assert.rejects(getT2({ pauseMs: 5001, fetchImpl: async () => response(listing) }),
+  /neveljavni parametri/);
+
 console.log('T-2: prepoznan javni seznam, poln izvirni opis, Maribor, roki, zaščita in omejen obseg zajema.');
