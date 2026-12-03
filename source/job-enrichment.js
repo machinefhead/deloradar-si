@@ -264,10 +264,10 @@ export function parseMercatorDetails(html, job) {
       !/^https:\/\/www\.mercatorgroup\.si\/sl\/kariera\/prosta-delovna-mesta\/[^?#]+\/$/.test(job.url || '')) return null;
   const article = String(html).match(/<article\b[^>]*class=["'][^"']*\bcontent\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/i)?.[1];
   if (!article) return null;
-  const heading = article.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const heading = article.match(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/i)?.[1];
   if (!sameJobTitle(heading, job.title)) return null;
   const withoutForm = article.split(/<(?:div|form)\b[^>]*class=["'][^"']*\bjob-form\b/i)[0]
-    .replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, '');
+    .replace(/<h[12]\b[^>]*>[\s\S]*?<\/h[12]>/i, '');
   const description = stripPublishedContacts(withoutForm).slice(0, 12000);
   return description.length >= 40 ? { description } : null;
 }
