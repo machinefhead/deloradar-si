@@ -71,5 +71,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[import:eures]')
         run: node scripts/probe-eures-http.mjs
 
+      - name: Enkratni pregled odzivov Agado in T-2 brez ponavljanja blokad
+        if: contains(github.event.pull_request.title, '[probe:failed]')
+        run: node scripts/probe-source-errors.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
