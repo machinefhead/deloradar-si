@@ -28,3 +28,20 @@ const fields={searched:search.jvs.length,nonZrszFound:true,source:detail.source,
  locationKeys:Object.keys(profile.locations?.[0]||{}).sort(),
  contains: Object.fromEntries(['salary','remuneration','contractType','employmentType','education','experience','workHours','positionSchedule','skills','benefits','languages','lastApplicationDate','description'].map(name=>[name, profile[name]!==undefined]))};
 console.log('EURES FIELD PROBE',JSON.stringify(fields));
+
+const selected = ['employmentPeriod','numberOfPosts','offeredRemunerationPackage',
+ 'positionScheduleCodes','positionOfferingCode','requiredExperiences',
+ 'requiredQualificationLevelCode','requiredSkills','workingLanguageCodes',
+ 'positionLanguages','requiredDrivingLicenses','immediateStartIndicator'];
+const structural = value => {
+ if (value === undefined || value === null) return {kind:'missing'};
+ if (Array.isArray(value)) return {kind:'array',count:value.length,
+   firstValue:typeof value[0]==='string'?String(value[0]).slice(0,90):undefined,
+   firstKeys:value[0]&&typeof value[0]==='object'?Object.keys(value[0]).slice(0,15):[]};
+ if (typeof value === 'object')return {kind:'object',keys:Object.keys(value).slice(0,25),
+   nested:Object.fromEntries(Object.entries(value).slice(0,8).map(([k,v])=>[k,
+     v&&typeof v==='object'?Object.keys(v).slice(0,12):typeof v]))};
+ return {kind:typeof value,value:typeof value==='number'?value:typeof value==='boolean'?value:String(value).slice(0,90)};
+};
+console.log('EURES FIELD SHAPES',JSON.stringify(Object.fromEntries(selected.map(k=>[k,structural(profile[k])]))));
+
