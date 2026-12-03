@@ -205,7 +205,9 @@ assert.doesNotMatch(page, /id="viri"|id="planned"|<footer class="bottom"|Še nep
 assert.doesNotMatch(script, /\$\('planned'\)\.innerHTML/, 'Ne piši v odstranjen element');
 assert.match(page, /Samodejni celotni zajem vsakih 12 ur/);
 assert.match(workflow, /cron: '23 5,17 \* \* \*'/);
-assert.match(workflow, /if: github\.event_name == 'schedule' \|\|/);
+assert.match(workflow, /github\.event_name == 'schedule' && steps\.freshness\.outputs\.skip_full != 'true'/);
+assert.match(workflow, /cron: '47 5,17 \* \* \*'/, 'Rezervni termin mora biti v vsakem 12-urnem oknu');
+assert.match(workflow, /needs\.build\.outputs\.skip_full != 'true'/, 'Rezervni zagon ne sme ponoviti objave');
 const scheduleContext = {};
 runInNewContext(extract('function nextPlannedCapture(', 'function updateNextCapture('), scheduleContext);
 for (const [now, expected] of [
