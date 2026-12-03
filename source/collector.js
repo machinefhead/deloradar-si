@@ -29,7 +29,7 @@ import { getNovartis, NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
-import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails } from './job-enrichment.js';
+import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails } from './job-enrichment.js';
 
 // Naslov poda ZRSZ in ostane v zaščiteni GitHub Actions skrivnosti.
 const ZRSZ_JSON_URL = process.env.ZRSZ_JSON_URL?.trim();
@@ -252,7 +252,10 @@ async function getGov() {
     jobs.push(...found);
     if (found.length < 100) break;
   }
-  return jobs;
+  return enrichJobsProgressively(jobs, await previousJobs(), {
+    name: 'GOV.SI', limit: detailLimit('DETAIL_GOV_LIMIT', 12), concurrency: 2,
+    getDetails: job => getText(job.url), parseDetails: parseGovDetails,
+  });
 }
 export function parseAtamaListings(html) {
   const jobs = [];
@@ -483,7 +486,10 @@ export function parseRekruterFeed(feed) {
 async function getRekruter() {
   const jobs = parseRekruterFeed(await getText('https://zaposlitev.rekruter.si/jobs.rss'));
   if (!jobs.length) throw Error('Rekruter RSS has no Slovenian jobs');
-  return jobs;
+  return enrichJobsProgressively(jobs, await previousJobs(), {
+    name: 'Rekruter', limit: detailLimit('DETAIL_REKRUTER_LIMIT', 12), concurrency: 2,
+    getDetails: job => getText(job.url), parseDetails: parseRekruterDetails,
+  });
 }
 export function parseNoveSitemap(xmlText) {
   if (!/<urlset\b/i.test(xmlText)) throw Error('Unexpected Nove zaposlitve sitemap');
