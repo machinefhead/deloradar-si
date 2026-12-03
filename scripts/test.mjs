@@ -11,7 +11,7 @@ const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', imp
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '24'\s*\n\s*run: npm run build/,
-  'Redni 12-urni zajem Mjob uporablja največ 12 podrobnosti');
+  'Redni 12-urni zajem Mjob uporablja največ 24 podrobnosti');
 import { page } from '../source/page.js';
 assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
 assert.ok(pagesWorkflow.includes("github.event_name == 'push' && '30' || inputs.zrsz_links_limit"),
