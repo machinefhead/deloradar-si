@@ -186,7 +186,7 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
     batch.forEach(result => result.status === 'fulfilled' && result.value ? updated++ : failed++);
     // Uradni vir zavrne promet: takoj končaj ta vir, ne ponavljaj še preostalih zahtev.
     if (batch.some(result => result.status === 'rejected' &&
-      /(?:^|\\D)(?:401|403|429|451)(?:\\D|$)|rate.limit|robots\\.txt/i.test(
+      /(?:^|\D)(?:401|403|429|451)(?:\D|$)|rate.limit|robots\.txt/i.test(
         String(result.reason?.message || result.reason)))) {
       console.warn('DeloRadar: ' + name + ' podrobnosti: vir je omejil dostop; ostale zahteve preskočene.');
       break;
