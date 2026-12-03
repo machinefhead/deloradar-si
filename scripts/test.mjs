@@ -14,6 +14,8 @@ assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '12'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 12 podrobnosti');
 import { page } from '../source/page.js';
 assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
+assert.ok(pagesWorkflow.includes("github.event_name == 'push' && '30' || inputs.zrsz_links_limit"),
+  'Ciljna ZRSZ potrditev pri push obdeluje največ 30 ID-jev');
 assert.match(pagesWorkflow, /\[import:eures\]/, 'EURES mora imeti samostojen ciljni zajem');
 assert.match(pagesWorkflow, /\[import:novartis\]/,
   'Novartis mora imeti lastno ciljno objavo brez osveževanja drugih virov');
