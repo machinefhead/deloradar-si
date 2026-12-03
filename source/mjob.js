@@ -50,6 +50,16 @@ function bullets(html, label) {
     .map(item => clean(item[1])).filter(Boolean).join('; ').slice(0, 2500) : '';
 }
 
+// Oglasi Mjob lahko vsebujejo bruto urno postavko v opisu.
+// Za objavljeno plačilo ne uporabljamo zakonskih privzetih zneskov ali ugibanja.
+export function explicitMjobFields(description, schedule = '') {
+  const match = String(description || '').match(/\bUrna postavka(?:\s+je)?\s*(\d{1,3}(?:[,.]\d{1,2})?)\s*€\s*bruto\b/i);
+  const fields = {};
+  if (match) fields.salary = match[1] + ' € bruto/uro';
+  if (schedule) fields.workHours = schedule;
+  return fields;
+}
+
 export function parseMjobDetail(html, id) {
   const header = html.match(/<h1\b[^>]*class="[^"]*break-word[^"]*"[^>]*>([\s\S]*?)<\/h1>\s*<span\b[^>]*class="[^"]*font-extralight[^\"]*"[^>]*>([\s\S]*?)<\/span>/i);
   const code = html.match(/Šifra(?:<!--[\s\S]*?-->)?:\s*<span\b[^>]*>(\d+)<\/span>/i);
@@ -71,6 +81,7 @@ export function parseMjobDetail(html, id) {
     date: '', deadline: '', url: DETAIL_PREFIX + id,
     description, requirements, benefits, employmentType: 'Študentsko delo',
     ...(schedule ? { workSchedule: clean(schedule[1]) } : {}),
+    ...explicitMjobFields(description, schedule ? clean(schedule[1]) : ''),
     ...(duration ? { duration: clean(duration[1]) } : {}),
   };
 }
@@ -110,7 +121,11 @@ export async function getMjob({ previous = [], previousState = {}, maxDetails = 
   const checkedAt = Object.fromEntries(Object.entries(previousState.checkedAt || {})
     .filter(([id, checked]) => live.has(id) && Number.isFinite(Date.parse(checked))));
   const jobs = new Map(previous.filter(job => job.source === MJOB_SOURCE && live.has(String(job.id).slice(5)))
-    .map(job => [String(job.id).slice(5), job]));
+    .map(job => [String(job.id).slice(5), {
+      ...job,
+      ...Object.fromEntries(Object.entries(explicitMjobFields(job.description, job.workSchedule || job.workHours))
+        .filter(([field]) => !job[field])),
+    }]));
   const timestamp = Date.parse(now);
   if (!Number.isFinite(timestamp)) throw Error('Mjob: neveljaven datum zajema');
   const plan = planMjobDetails(ids, checkedAt, maxDetails, timestamp);
