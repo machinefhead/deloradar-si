@@ -46,6 +46,50 @@ export function normalizeEuresJob(hit, detail, now = Date.now()) {
   const parsedDate = Number(hit.creationDate);
   const date = Number.isFinite(parsedDate) && !Number.isNaN(new Date(parsedDate).getTime())
     ? new Date(parsedDate).toISOString() : '';
+
+  // Izključno javni, neosebni podatki iz uradnega profila; kod ne prevajamo
+  // po občutku in ne hranimo personContacts/applicationInstructions.
+  const attrs = {};
+  const code = value => typeof value === 'string' && /^[a-z0-9_-]{1,80}$/i.test(value) ? value : '';
+  const arrayCodes = values => Array.isArray(values) ? [...new Set(values.map(code).filter(Boolean))].slice(0,30) : [];
+  const schedules = arrayCodes(profile.positionScheduleCodes);
+  if (schedules.length) {
+    attrs.positionScheduleCodes = schedules;
+    if (schedules.includes('fulltime')) attrs.workHours = 'Polni delovni čas';
+    else if (schedules.includes('parttime')) attrs.workHours = 'Krajši delovni čas';
+  }
+  const offer = code(profile.positionOfferingCode);
+  if (offer) {
+    attrs.employmentType = offer; // izvorna EURES koda, ne domnevni slovenski prevod
+    attrs.employmentTypeCode = offer;
+  }
+  const count = profile.numberOfPosts;
+  if (Number.isSafeInteger(count) && count > 0 && count <= 10000) attrs.openPositions = count;
+  const period = profile.employmentPeriod && typeof profile.employmentPeriod === 'object' ?
+    profile.employmentPeriod : {};
+  const periodDescription = readableJobText(period.periodDescription || '').slice(0,240);
+  if (periodDescription) attrs.contractDuration = periodDescription;
+  const validEpoch = ms => Number.isFinite(ms) && ms >= Date.UTC(2000,0,1) && ms <= Date.UTC(2100,0,1);
+  if (validEpoch(period.startDate)) attrs.employmentStartDate = new Date(period.startDate).toISOString().slice(0,10);
+  if (validEpoch(period.endDate)) attrs.employmentEndDate = new Date(period.endDate).toISOString().slice(0,10);
+  const qualification = code(profile.requiredQualificationLevelCode);
+  if (qualification) attrs.educationLevelCode = qualification;
+  const languages = arrayCodes(profile.workingLanguageCodes);
+  if (languages.length) attrs.workingLanguages = languages;
+  const licenceCodes = arrayCodes(profile.requiredDrivingLicenses);
+  if (licenceCodes.length) attrs.drivingLicenceCodes = licenceCodes;
+  if (typeof profile.immediateStartIndicator === 'boolean') attrs.immediateStart = profile.immediateStartIndicator;
+  const pay = profile.offeredRemunerationPackage && typeof profile.offeredRemunerationPackage === 'object' ?
+    profile.offeredRemunerationPackage : {};
+  const salaryBasis = code(pay.remunerationBasisCode);
+  if (salaryBasis) attrs.remunerationBasisCode = salaryBasis;
+  const publicText = value => readableJobText(value || '').replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').trim();
+  const benefits = (Array.isArray(pay.benefitsSummaries) ? pay.benefitsSummaries : [])
+    .map(item => publicText(item?.otherBenefit?.description).slice(0,1800)).filter(Boolean);
+  if (benefits.length) attrs.benefits = [...new Set(benefits)].join('\n').slice(0,3500);
+  // Zneskov ne sklepamo iz prisotnosti polja 'salaries': pogosto vsebuje samo null.
+
   return { id: 'eures:' + hit.id, source: 'EURES', title,
     company: readableJobText(profile.employer?.name || hit.employer?.name || ''),
     location: city || 'Slovenija (kraj ni naveden)',
@@ -55,6 +99,7 @@ export function normalizeEuresJob(hit, detail, now = Date.now()) {
     date: Number.isFinite(Date.parse(date)) ? date : '',
     url: 'https://europa.eu/eures/portal/jv-se/jv-details/' + encodeURIComponent(hit.id) + '?lang=sl',
     ...(description ? { description, summary: description.slice(0, 500) } : {}),
+    ...attrs,
     euresSource: String(detail.source || ''), euresReference: String(detail.reference || '') };
 }
 
