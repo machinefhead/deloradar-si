@@ -83,5 +83,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:details]')
         run: node scripts/probe-detail-coverage.mjs
 
+      - name: Preveri resnično strukturo posameznega opisa Optius
+        if: contains(github.event.pull_request.title, '[probe:optius]')
+        run: node scripts/probe-optius-detail.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
