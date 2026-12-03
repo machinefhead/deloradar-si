@@ -23,7 +23,7 @@ function mergeSourceSnapshot(baseline, result, target, now) {
   const ids = new Set(existing.map(job => job.id));
   for (const job of result.jobs) {
     if (!target.validate(job) || job.source !== target.name || !job.title || !job.company ||
-        !job.location || !job.description ||
+        (!target.allowMissingLocation && !job.location) || (!target.allowMissingDescription && !job.description) ||
         ids.has(job.id)) throw Error('Ciljni zajem: neveljaven ali podvojen oglas');
     ids.add(job.id);
   }
@@ -125,4 +125,8 @@ export function mergeEuresSnapshot(baseline, result, now = new Date().toISOStrin
   }, now);
   return { ...merged, discovery: { ...merged.discovery,
     euresSearchAt: now, euresCheckedAt: result.checkedAt } };
+}
+
+export function mergeDmSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, { id: 'dm', name: 'dm Slovenija', url: 'https://www.dm-jobs.si/job-listing/', plannedNames: [], allowMissingDescription: true, allowMissingLocation: true, validate: job => /^dm:\d{3,10}$/.test(job.id) && /^https:\/\/www\.dm-jobs\.si\/job\/[^/]+\/\d{3,10}\/?$/.test(job.url) && new URL(job.url).pathname.split('/').filter(Boolean).at(-1) === job.id.slice(3) }, now);
 }
