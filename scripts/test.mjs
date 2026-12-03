@@ -998,6 +998,8 @@ const merParsed=parseMercatorDetails(merHtml,merJob);
 assert.match(merParsed.description,/Svetovanje kupcem/);
 assert.ok(!merParsed.description.includes('email@example.com'));
 assert.equal(parseMercatorDetails(merHtml,{...merJob,title:'Nekaj drugega'}),null);
+const mercatorH2 = merHtml.replace(/h1/g, 'h2');
+assert.match(parseMercatorDetails(mercatorH2,merJob).description,/Svetovanje kupcem/,'Mercator na resnični podstrani uporablja naslov h2');
 const kolJob={source:'Kolektor',title:'Gradbeni inženir – vodja gradbišča',
   url:'https://www.kolektor.com/sl/o-nas/kadri-in-izobrazevanje/gradbeni-inzenir-vodja-gradbisca-2024-04-08'};
 const kolHtml='<link rel="canonical" href="'+kolJob.url+'"><article class="newsDetail">'+
