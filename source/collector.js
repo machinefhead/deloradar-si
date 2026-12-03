@@ -29,7 +29,7 @@ import { getNovartis, NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
-import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails } from './job-enrichment.js';
+import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails, parseMercatorDetails, parseKolektorDetails } from './job-enrichment.js';
 
 // Naslov poda ZRSZ in ostane v zaščiteni GitHub Actions skrivnosti.
 const ZRSZ_JSON_URL = process.env.ZRSZ_JSON_URL?.trim();
@@ -608,7 +608,10 @@ export function parseKolektorListings(html, now = Date.now()) {
 async function getKolektor() {
   const jobs = parseKolektorListings(await getText('https://www.kolektor.com/kariera'));
   if (!jobs.length) throw Error('Kolektor has no active jobs in table');
-  return jobs;
+  return enrichJobsProgressively(jobs, await previousJobs(), {
+    name: 'Kolektor', limit: detailLimit('DETAIL_KOLEKTOR_LIMIT', 10), concurrency: 2,
+    getDetails: job => getText(job.url), parseDetails: parseKolektorDetails,
+  });
 }
 export function parseMojeDeloConfig(script) {
   const match = script.match(/^\s*window\.globalsConfig\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
@@ -744,7 +747,10 @@ export function parseMercatorListings(html) {
 async function getMercator() {
   const jobs = parseMercatorListings(await getText('https://www.mercatorgroup.si/sl/kariera/prosta-delovna-mesta/seznam-prostih-delovnih-mest/'));
   if (!jobs.length) throw Error('Mercator: javni seznam ne vsebuje veljavnih oglasov');
-  return jobs;
+  return enrichJobsProgressively(jobs, await previousJobs(), {
+    name: 'Mercator', limit: detailLimit('DETAIL_MERCATOR_LIMIT', 12), concurrency: 2,
+    getDetails: job => getText(job.url), parseDetails: parseMercatorDetails,
+  });
 }
 export function parseIscideloListings(html, now = Date.now()) {
   if (!html.includes('id="job-results"')) throw Error('IščiDelo: javni seznam manjka');

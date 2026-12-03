@@ -255,3 +255,47 @@ export function parseRekruterDetails(html, job, now = Date.now()) {
   if (Number.isFinite(due) && due >= now) details.deadline = new Date(due).toISOString().slice(0, 10);
   return details;
 }
+
+
+// Mercator: na javni strani oglasa je článek z izvirnim opisom.
+// Izključimo prijavni obrazec in ne pripišemo besedila drugega razpisa.
+export function parseMercatorDetails(html, job) {
+  if (job?.source !== 'Mercator' ||
+      !/^https:\/\/www\.mercatorgroup\.si\/sl\/kariera\/prosta-delovna-mesta\/[^?#]+\/$/.test(job.url || '')) return null;
+  const article = String(html).match(/<article\b[^>]*class=["'][^"']*\bcontent\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/i)?.[1];
+  if (!article) return null;
+  const heading = article.match(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/i)?.[1];
+  if (!sameJobTitle(heading, job.title)) return null;
+  const withoutForm = article.split(/<(?:div|form)\b[^>]*class=["'][^"']*\bjob-form\b/i)[0]
+    .replace(/<h[12]\b[^>]*>[\s\S]*?<\/h[12]>/i, '');
+  const description = stripPublishedContacts(withoutForm).slice(0, 12000);
+  return description.length >= 40 ? { description } : null;
+}
+
+// Kolektor: uradna kanonična stran, naslov in razdelki z nalogami,
+// zahtevami ter ponudbo. Stranske novice in kontakti se ne zbirajo.
+export function parseKolektorDetails(html, job) {
+  if (job?.source !== 'Kolektor' ||
+      !/^https:\/\/www\.kolektor\.com\/sl\/o-nas\/kadri-in-izobrazevanje\/[^?#]+\/?$/.test(job.url || '')) return null;
+  const canonical = html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];
+  if (!canonical || canonical.replace(/\/$/,'') !== job.url.replace(/\/$/,'')) return null;
+  const article = String(html).match(/<article\b[^>]*class=["'][^"']*\bnewsDetail\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/i)?.[1];
+  if (!article) return null;
+  const h1 = article.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if (!sameJobTitle(h1, job.title)) return null;
+  const side = article.search(/<h[2-4]\b[^>]*>\s*Ne spreglej\b/i);
+  const relevant = side>=0?article.slice(0,side):article;
+  const detail = {};
+  const summary = relevant.match(/<div\b[^>]*class=["'][^"']*\bsummary\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1];
+  const intro = stripPublishedContacts(summary||'');
+  for(const block of relevant.matchAll(/<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>([\s\S]*?)(?=<h[2-4]\b|$)/gi)){
+    const label=stripPublishedContacts(block[2]).toLocaleLowerCase('sl');
+    const content=stripPublishedContacts(block[3]).slice(0,8000);
+    if(!content)continue;
+    if(/zaupali vam bomo|naloge na naslednjih/.test(label))detail.responsibilities=content;
+    else if(/idealnega sodelavca|če imate|zahteve|pričakujemo/.test(label))detail.requirements=content;
+    else if(/nudimo|ponujamo/.test(label))detail.benefits=content;
+  }
+  const description=[intro,detail.responsibilities,detail.requirements,detail.benefits].filter(Boolean).join('\n\n').slice(0,14000);
+  return description.length>=50?{description,...detail}:null;
+}
