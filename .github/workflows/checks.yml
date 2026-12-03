@@ -91,5 +91,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:completion]')
         run: node scripts/probe-completion.mjs
 
+      - name: Preveri javno plačilo Mjob in lokacijo Optius
+        if: contains(github.event.pull_request.title, '[probe:fields]')
+        run: node scripts/probe-missing-fields.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
