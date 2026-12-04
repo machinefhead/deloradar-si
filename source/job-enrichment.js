@@ -316,3 +316,102 @@ export function parseKolektorDetails(html, job) {
   const description=[intro,detail.responsibilities,detail.requirements,detail.benefits].filter(Boolean).join('\n\n').slice(0,14000);
   return description.length>=50?{description,...detail}:null;
 }
+
+
+// Varno izlušči en označen HTML div z vsemi vgnezdenimi divi.
+// Ne prebiramo sosednjih razpisov, prijavnih obrazcev ali kontaktov.
+function contentOfClassDiv(html, classToken) {
+  const elements=/<\/?div\b[^>]*>/gi;
+  let tag;
+  while ((tag=elements.exec(html))) {
+    if (tag[0].startsWith('</')) continue;
+    const attr=tag[0].match(/\bclass\s*=\s*(["'])([^"']+)\1/i)?.[2]||'';
+    if (!attr.split(/\s+/).includes(classToken)) continue;
+    const begin=elements.lastIndex;
+    let depth=1, next;
+    while ((next=elements.exec(html))) {
+      depth += next[0].startsWith('</')?-1:1;
+      if (depth===0) return next.index-begin<=60000?html.slice(begin,next.index):'';
+    }
+    return '';
+  }
+  return '';
+}
+
+function publicJobText(value, maxLength = 14000) {
+  return readableJobText(value)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g, '')
+    .replace(/[ \t]{2,}/g, ' ').trim().slice(0,maxLength);
+}
+
+// Nove zaposlitve: razdelki MyListing (na dejanskem oglasu potrjeni
+// block-field-job_description ter block-field-pricakujemo).
+export function parseNoveDetails(html, job) {
+  if (job?.source !== 'Nove zaposlitve' ||
+      !/^https:\/\/novezaposlitve\.si\/razisci\/delovna-mesta\/[a-z0-9-]+\/?$/i.test(job.url||'')) return null;
+  const heading=String(html).match(/<h1\b[^>]*class=["'][^"']*\bcase27-primary-text\b[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if (!heading || !sameJobTitle(heading,job.title)) return null;
+  const bodyFor=token=>{
+    const block=contentOfClassDiv(html,'block-field-'+token);
+    return block?publicJobText(contentOfClassDiv(block,'pf-body')):'';
+  };
+  const description=bodyFor('job_description');
+  const requirements=bodyFor('pricakujemo');
+  const benefits=bodyFor('ponujamo')||bodyFor('nudimo');
+  const responsibilities=bodyFor('delovne_naloge')||bodyFor('naloge');
+  const combined=[description,responsibilities,requirements,benefits].filter(Boolean).join('\n\n').slice(0,20000);
+  if(combined.length<50 || !description) return null;
+  return {description:combined,...(requirements?{requirements}:{}),
+    ...(benefits?{benefits}:{}),...(responsibilities?{responsibilities}:{})};
+}
+
+// Atama: samo tabela podrobnosti v potrjenem izvornem oglasu (ne footer ali
+// druge karierne kartice). Podjetje v oglasu je lahko anonimno, zato ga ne ugibamo.
+export function parseAtamaDetails(html, job, now = Date.now()) {
+  if(job?.source!=='Atama' ||
+      !/^https:\/\/atama\.si\/S2210\/D\d+\/[^?#]+$/i.test(job.url||'')) return null;
+  const main=contentOfClassDiv(String(html),'pos_zaposlitev');
+  const heading=main.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if(!heading||!sameJobTitle(heading,job.title))return null;
+  const table=main.match(/<table\b[^>]*>([\s\S]*?)<\/table>/i)?.[1]||'';
+  if(!table)return null;
+  const fields=new Map();
+  for(const row of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)){
+    const cells=[...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
+    if(cells.length!==2)continue;
+    const key=publicJobText(cells[0][1],120).toLocaleLowerCase('sl').replace(/\s*:\s*$/,'');
+    if(!key||key.includes('kontakt')||key.includes('prijav'))continue;
+    const value=key==='veljavnost oglasa' ? readableJobText(cells[1][1]).trim() : publicJobText(cells[1][1]);
+    if(value)fields.set(key,value);
+  }
+  const about=fields.get('o podjetju')||'';
+  const responsibilities=fields.get('delovno mesto')||'';
+  const requirements=fields.get('pričakovana znanja in izkušnje')||'';
+  const benefits=fields.get('ponudba zajema')||'';
+  const description=[about,responsibilities,requirements,benefits].filter(Boolean).join('\n\n').slice(0,20000);
+  if(description.length<50||!responsibilities)return null;
+  const details={description, responsibilities,
+    ...(requirements?{requirements}:{}),...(benefits?{benefits}:{})};
+  const named={
+    location: 'kraj dela', jobCategory:'področja dela', education:'zahtevana izobrazba',
+    experience:'delovne izkušnje', workHours:'delovni čas',
+    employmentType:'oblika zaposlitve',
+  };
+  for(const [field,key] of Object.entries(named)){
+    if(fields.get(key))details[field]=fields.get(key);
+  }
+  if(/\bnedoločen(?:ega)?\b/i.test(details.employmentType||''))details.contractDuration='Nedoločen čas';
+  else if(/\bdoločen(?:ega)?\b/i.test(details.employmentType||''))details.contractDuration='Določen čas';
+  const rawDate=fields.get('veljavnost oglasa')||'';
+  const date=rawDate.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/);
+  if(date){
+    const y=Number(date[3]),m=Number(date[2]),d=Number(date[1]);
+    const valid=new Date(Date.UTC(y,m-1,d));
+    if(valid.getUTCFullYear()===y && valid.getUTCMonth()+1===m && valid.getUTCDate()===d){
+      const iso=valid.toISOString().slice(0,10);
+      details.deadline=iso; // Ohranimo izvirni datum, tudi če je objava na portalu zastarela.
+    }
+  }
+  return details;
+}

@@ -29,7 +29,7 @@ import { getNovartis, NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
-import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails, parseMercatorDetails, parseKolektorDetails } from './job-enrichment.js';
+import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails, parseMercatorDetails, parseKolektorDetails, parseAtamaDetails, parseNoveDetails } from './job-enrichment.js';
 
 // Naslov poda ZRSZ in ostane v zaščiteni GitHub Actions skrivnosti.
 const ZRSZ_JSON_URL = process.env.ZRSZ_JSON_URL?.trim();
@@ -294,7 +294,10 @@ async function getAtama() {
   }
   const jobs = parseAtamaListings(html);
   if (!jobs.length) throw Error('Unexpected Atama listing format');
-  return jobs;
+  return enrichJobsProgressively(jobs, await previousJobs(), {
+    name: 'Atama', limit: detailLimit('DETAIL_ATAMA_LIMIT', 3), concurrency: 1,
+    getDetails: job => getText(job.url), parseDetails: parseAtamaDetails,
+  });
 }
 export function parseTrenkwalderListings(html) {
   const jobs = [];
@@ -533,7 +536,8 @@ export function parseNoveJob(html, listing, now = Date.now()) {
     ...(fields.get('Delovni čas') ? { workHours: fields.get('Delovni čas') } : {}),
     ...(fields.get('Trajanje zaposlitve') ? { contractDuration: fields.get('Trajanje zaposlitve') } : {}),
     ...(fields.get('Izobrazba') ? { education: fields.get('Izobrazba') } : {}),
-    ...(fields.get('Plačilo') ? { salary: readableJobText(fields.get('Plačilo')) } : {}) };
+    ...(fields.get('Plačilo') ? { salary: readableJobText(fields.get('Plačilo')) } : {}),
+    ...parseNoveDetails(html, { source: 'Nove zaposlitve', title, url: listing.url }) };
 }
 export async function getNove({ fetchText = getText, now = Date.now() } = {}) {
   const listings = parseNoveSitemap(await fetchText('https://novezaposlitve.si/wp-sitemap-posts-job_listing-1.xml'));
