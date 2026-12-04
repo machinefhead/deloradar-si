@@ -23,6 +23,13 @@ for(const job of choices){
   .filter(x=>/employment|content|page|article|description|job|detail|metadata|table/i.test(x)))].slice(0,35);
  const meta=[...html.matchAll(/<(?:dt|th|strong)\b[^>]*>([\s\S]*?)<\/(?:dt|th|strong)>/gi)]
   .map(m=>strip(m[1])).filter(x=>x.length<80&&/kraj|lokacija|delo|oprav|zahtev|opis|organ|področ|razpis|delov/i.test(x)).slice(0,25);
+
+ const locationIndex=html.indexOf('Kraj opravljanja dela');
+ const locationSnippet=locationIndex>=0?html.slice(Math.max(0,locationIndex-260),locationIndex+420)
+   .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
+   .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').slice(0,680):'';
+ console.log('GOV LOCATION STRUCTURE '+JSON.stringify({hadDescription:!!job.description,
+   locationFound:locationIndex>=0,markup:locationSnippet}));
  const extracted=parseGovDetails(html,job);
  console.log('GOV PROBE '+JSON.stringify({hadDescription:!!job.description,status:200,htmlSize:html.length,
   canonicalMatches:canonical?.replace(/\/$/,'')===job.url.replace(/\/$/,''),articles,headings:titles,
