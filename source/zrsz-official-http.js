@@ -245,7 +245,7 @@ export async function verifyZrszFreshLinks(jobs, {
       if (delayMs && !stop) await new Promise(resolve => setTimeout(resolve, delayMs));
     }
   }
-  await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(2, queue.length) }, worker));
   const withNewLinks = attachZrszOfficialVerifiedLinks(updated, verifiedNow);
   return { jobs: withNewLinks.jobs.map(job => mismatchedRefs.has(job.reference)
     ? { ...job, zrszIdStatus: 'mismatch-detail' } : job),
@@ -340,7 +340,7 @@ export async function verifyZrszAmbiguousLinks(jobs, {
       if (delayMs && !stop) await new Promise(resolve => setTimeout(resolve, delayMs));
     }
   }
-  await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(2, queue.length) }, worker));
   const annotated = jobs.map(job => {
     const additional = newChecked.get(job.reference);
     const old = skippedPreviously.get(job.reference);
@@ -369,13 +369,13 @@ export async function getZrszOfficialHttp(options = {}) {
   const previousConfirmed = previous.filter(job => job.source === 'ZRSZ / PoiščiDelo' && job.zrszIdStatus === 'confirmed-detail');
   const activePrevious = previousConfirmed.filter(job => currentRefs.has(job.reference));
   const verified = await verifyZrszFreshLinks(joined.jobs, { client,
-    previous, maxNewDetails: budget - Math.floor(budget / 4) });
+    previous, maxNewDetails: budget - Math.floor(budget / 4), delayMs: 300 });
   console.log('ZRSZ HTTP: prejšnjih potrjenih ' + previousConfirmed.length + ', še v dnevnem seznamu ' + activePrevious.length + ', ponovno uporabljenih ' + verified.stats.cached);
   console.log(`ZRSZ HTTP: ${verified.stats.cached} neposrednih povezav iz predpomnilnika, ` +
     `${verified.stats.verified} novih preverjenih, ${verified.stats.mismatched} neskladij, ` +
     `${verified.stats.errors} napak (${verified.stats.attempted}/${verified.stats.candidates} zahtevkov).`);
   const additional = await verifyZrszAmbiguousLinks(verified.jobs, { client, listings: listings.jobs,
-    previous: options.previous || [], maxNewDetails: verified.stats.stoppedForErrors ? 0 : Math.max(0, budget - verified.stats.attempted) });
+    previous: options.previous || [], maxNewDetails: verified.stats.stoppedForErrors ? 0 : Math.max(0, budget - verified.stats.attempted), delayMs: 300 });
   console.log(`ZRSZ HTTP: zahtevnejša ujemanja ${additional.stats.verified} potrjenih od ` +
     `${additional.stats.attempted} dodatnih HTTP preverjanj, ` +
     `${additional.stats.errors} napak; ${additional.stats.proposals} možnih ID-jev.`);
