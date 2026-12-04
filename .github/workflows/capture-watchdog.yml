@@ -1,0 +1,44 @@
+name: DeloRadar – nadzor zamujenih 12-urnih zajemov
+
+on:
+  schedule:
+    - cron: '13 0,3,6,9,12,15,18,21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deloradar-12h-watchdog
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preveri zadnji potrjeni celotni zajem
+        id: last
+        run: node scripts/check-capture-watchdog.mjs >> "$GITHUB_OUTPUT"
+      - name: Preveri, ali drugi zajem že poteka ali čaka
+        id: active
+        if: steps.last.outputs.should_dispatch == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          active=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "pending" or .status == "requested")] | length')
+          echo "active=$active" >> "$GITHUB_OUTPUT"
+          if [ "$active" -gt 0 ]; then
+            echo "Nadzor 12h: $active zajemov čaka ali teče – ne podvajaj."
+          fi
+      - name: Sproži preverjeno potreben nadomestni celotni zajem
+        if: steps.last.outputs.should_dispatch == 'true' && steps.active.outputs.active == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main -f mode=watchdog

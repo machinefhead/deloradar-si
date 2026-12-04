@@ -15,6 +15,7 @@ on:
         type: choice
         options:
           - full
+          - watchdog
           - ui
           - incremental
           - zrsz_links
@@ -75,7 +76,9 @@ jobs:
         run: npm test
       - name: Prepreči podvojen celotni zajem pri rezervnem urniku
         id: freshness
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
+        env:
+          WATCHDOG_MODE: ${{ inputs.mode == 'watchdog' && '1' || '0' }}
         run: node scripts/check-schedule-freshness.mjs >> "$GITHUB_OUTPUT"
       - name: Pripravi samo videz iz zadnjega javnega posnetka
         if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[import:mjob]') && !contains(github.event.head_commit.message, '[import:krka]') && !contains(github.event.head_commit.message, '[import:telekom]') && !contains(github.event.head_commit.message, '[import:a1]') && !contains(github.event.head_commit.message, '[import:petrol]') && !contains(github.event.head_commit.message, '[import:t2]') && !contains(github.event.head_commit.message, '[import:novartis]') && !contains(github.event.head_commit.message, '[import:dm]') && !contains(github.event.head_commit.message, '[import:eures]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'ui')
@@ -97,7 +100,7 @@ jobs:
         run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
         id: full_capture
-        if: (github.event_name == 'schedule' && steps.freshness.outputs.skip_full != 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
+        if: (github.event_name == 'schedule' && steps.freshness.outputs.skip_full != 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog' && steps.freshness.outputs.skip_full != 'true')
         env:
           ZRSZ_OFFICIAL_HTTP_ENABLED: '1'
           ZRSZ_VERIFY_NEW_LIMIT: '80'
@@ -122,13 +125,13 @@ jobs:
         if: steps.full_capture.outcome == 'success'
         run: node scripts/audit-snapshot.mjs dist/jobs.json --review
       - name: Preveri dejansko stran in deljive povezave
-        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
+        if: (github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.mode != 'watchdog')) || steps.freshness.outputs.skip_full != 'true'
         run: node scripts/test-browser.mjs
       - name: Configure Pages
-        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
+        if: (github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.mode != 'watchdog')) || steps.freshness.outputs.skip_full != 'true'
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
-        if: github.event_name != 'schedule' || steps.freshness.outputs.skip_full != 'true'
+        if: (github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.mode != 'watchdog')) || steps.freshness.outputs.skip_full != 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist

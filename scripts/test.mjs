@@ -8,6 +8,15 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
 }
 // Prepreči dvojni zajem, če commit vsebuje oznaki za različna načina.
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+const watchdogWorkflow = readFileSync(new URL('../.github/workflows/capture-watchdog.yml', import.meta.url), 'utf8');
+assert.match(watchdogWorkflow, /cron: '13 0,3,6,9,12,15,18,21 \* \* \*'/,
+  'Neodvisni 3-urni nadzor preveri zastoje rednega urnika');
+assert.match(watchdogWorkflow, /actions: write/, 'Nadzorni zagon lahko sproži samo uradni GitHub workflow');
+assert.match(watchdogWorkflow, /gh workflow run pages\.yml --ref main -f mode=watchdog/,
+  'Samodejni nadomestni zagon mora uporabljati varovano izvedbo');
+assert.match(pagesWorkflow, /inputs\.mode == 'watchdog' && steps\.freshness\.outputs\.skip_full != 'true'/,
+  'Nadzorni zagon ponovno preveri svežino pred celotnim zajemom');
+
 assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '150'/, 'Dopolnjevanje MojeDelo naj obdeluje do 150 podrobnosti na 12h');
 assert.match(pagesWorkflow, /if: steps\.full_capture\.outcome == 'success'\s*\n\s*run: node scripts\/audit-snapshot\.mjs dist\/jobs\.json --review/, 'Popolnost vseh polj se preveri po vsakem celotnem zajemu brez novih HTTP zahtev');
 assert.match(pagesWorkflow, /DETAIL_OPTIUS_LIMIT: '12'/, 'Optius podrobnosti morajo biti omejene na 12 na 12-urni zajem');
