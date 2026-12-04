@@ -40,6 +40,8 @@ const atamaHtml='<div class="pos_zaposlitev"><h1>'+atamaJob.title+'</h1><table>'
 const a=parseAtamaDetails(atamaHtml,atamaJob,Date.parse('2026-12-04'));
 assert.equal(a.location,'Jugovzhodna Slovenija');
 assert.equal(a.deadline,'2026-12-24');
+assert.equal(parseAtamaDetails(atamaHtml.replace('24.12.2026','04.12.2026'),atamaJob).deadline,'2026-12-04',
+ 'Izvornega roka, ki se začne z 0, ne razlagamo kot telefon');
 assert.equal(a.jobCategory,'Proizvodnja, strojništvo');
 assert.equal(a.workHours,'polni delovni čas');
 assert.equal(a.employmentType,'redno, nedoločen d. č.');
