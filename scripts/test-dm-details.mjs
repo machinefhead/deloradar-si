@@ -11,7 +11,7 @@ ref(record);
 const post={'@context':'https://schema.org','@type':'JobPosting',title,
  description:'<p>Prodaja in svetovanje kupcem v trgovini. Kontakt: oseba@example.com.</p>',
  identifier:{'@type':'PropertyValue',value:id},datePosted:'2026-12-01T10:00:00Z',
- employmentType:'FULL_TIME',jobLocation:{address:{addressLocality:'Ljubljana',addressCountry:'SI'}}};
+ employmentType:'FULL_TIME',validThrough:'2026-12-20T22:59:59Z',jobLocation:{address:{addressLocality:'Ljubljana',addressCountry:'SI'}}};
 const html='<h1>'+title+'</h1><script id="__NUXT_DATA__">'+JSON.stringify(refs)+'</script>'+
  '<script type="application/ld+json">'+JSON.stringify(post)+'</script>'+
  '<div class="job-detail-description-content tasks font-copy-medium"><ul><li>Svetovanje kupcem.</li></ul></div>'+
@@ -31,5 +31,6 @@ assert.equal(parseDmDetails(html,{...job,title:'Drug oglas'}),null);
 assert.equal(parseDmDetails(html,{...job,id:'dm:123456'}),null);
 assert.equal(parseDmDetails(html,{...job,url:'https://evil.example/job/275118'}),null);
 assert.equal(parseDmDetails(html.replace('"value":"275118"','"value":"275119"'),job),null);
-assert.equal(parseDmDetails(html.replace('2026-12-01T10:00:00Z','2025-01-01T10:00:00Z'),job),null===null?d:d);
+assert.equal(parseDmDetails(html.replace('2026-12-20T22:59:59Z','2026-11-20T22:59:59Z'),job,Date.parse('2026-12-04')),null,
+ 'Potekli razpis ne sme podedovati starega opisa');
 console.log('dm: preverjeni ID/URL/naslov, opis, naloge, zahteve, ugodnosti in izključitev kontaktov OK');
