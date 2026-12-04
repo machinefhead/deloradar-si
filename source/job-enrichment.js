@@ -6,7 +6,7 @@ const FIELDS = [
   'description', 'summary', 'responsibilities', 'requirements', 'benefits', 'skills',
   'employmentType', 'contractType', 'contractDuration', 'workHours', 'workplaceType',
   'workplaceAddress', 'education', 'experience', 'salary', 'incentives', 'jobCategory',
-  'location', 'locations', 'company',
+  'location', 'locations', 'company', 'date',
   'deadline', 'detailsFetchedAt',
 ];
 
@@ -168,7 +168,8 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
       now >= Date.parse(older.detailsCheckedAt) && now - Date.parse(older.detailsCheckedAt) < 86400000;
     if (reused) {
       // Svež seznam ima prednost pred starimi lokacijami in delodajalci.
-      for (const key of ['location', 'locations', 'company']) if (job[key]?.length) delete reused[key];
+      for (const key of ['location', 'locations', 'company', 'date', 'deadline'])
+        if (job[key]?.length) delete reused[key];
       Object.assign(job, reused);
       if (job.descriptionIsPartial && reused.description) {
         job.descriptionIsPartial = false;
@@ -219,6 +220,63 @@ function stripPublishedContacts(value) {
   return text(value).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '')
     .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g, '')
     .replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+
+
+// IščiDelo: uradni JSON-LD posameznega oglasa. Kanonični URL in oba
+// naziva se morajo ujemati; sosednji oglasi/obrazci ne postanejo del opisa.
+export function parseIscideloDetails(html, job, now = Date.now()) {
+  if(job?.source!=='IščiDelo' ||
+      !/^https:\/\/iscidelo\.com\/delovna-mesta\/[^/?#]+\/?$/.test(job.url||''))return null;
+  const canonical=html.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];
+  if(!canonical||canonical.replace(/\/$/,'')!==job.url.replace(/\/$/,''))return null;
+  const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if(!h1||!sameJobTitle(h1,job.title))return null;
+  const postings=[...String(html).matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+    .flatMap(m=>{try{return postingNodes(JSON.parse(m[1])).filter(isJobPosting)}catch{return []}});
+  const posting=postings.find(x=>sameJobTitle(x.title,job.title));
+  if(!posting)return null;
+  const due=Date.parse(posting.validThrough||'');
+  if(Number.isFinite(due)&&due<now)return null;
+  const details=jobPostingDetails(posting);
+  details.description=stripPublishedContacts(details.description||'').slice(0,20000);
+  if(details.description.length<60)return null;
+  const root=contentOfClassDiv(html,'legacy-job-content');
+  if(root){
+    for(const block of root.matchAll(/<h([2-3])\b[^>]*>([\s\S]*?)<\/h\1>([\s\S]*?)(?=<h[2-3]\b|$)/gi)){
+      const heading=stripPublishedContacts(block[2]).normalize('NFD')
+        .replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+      const content=stripPublishedContacts(block[3]).slice(0,10000);
+      if(!content)continue;
+      let target='';
+      if(/^(?:tvoje|vase|delovne)\s+naloge\b|^odgovornosti\b/.test(heading))target='responsibilities';
+      else if(/^(?:nasa pricakovanja|pricakujemo|zahteve|pogoji)\b/.test(heading))target='requirements';
+      else if(/^(?:nasa ponudba|ugodnosti v podjetju|nudimo|ponujamo)\b/.test(heading))target='benefits';
+      else if(/^placa in pogoji\b/.test(heading))target='incentives';
+      else if(/^o delovnem mestu\b/.test(heading))target='summary';
+      if(target)details[target]=[details[target],content].filter(Boolean).join('\n\n').slice(0,16000);
+    }
+  }
+  for(const field of ['summary','requirements','benefits','responsibilities','incentives',
+    'workHours','employmentType','education','experience','skills']){
+    if(typeof details[field]==='string')details[field]=stripPublishedContacts(details[field]);
+  }
+  const org=text(posting.hiringOrganization?.name,180);
+  if(org)details.company=org;
+  const places=Array.isArray(posting.jobLocation)?posting.jobLocation:[posting.jobLocation];
+  const cities=[...new Set(places.map(x=>x?.address||{}).filter(a=>{
+    const c=a.addressCountry?.name||a.addressCountry||'';
+    return !c||/^(SI|Slovenia|Slovenija)$/i.test(String(c));
+  }).map(a=>text(a.addressLocality,120)).filter(Boolean))];
+  if(cities.length) {
+    details.location=cities.join(', ').slice(0,250);
+    details.locations=cities;
+  }
+  const posted=Date.parse(posting.datePosted||'');
+  if(Number.isFinite(posted))details.date=new Date(posted).toISOString();
+  if(Number.isFinite(due))details.deadline=new Date(due).toISOString().slice(0,10);
+  return details;
 }
 
 // GOV.SI: neposredna stran je preverjena s kanonično povezavo.
