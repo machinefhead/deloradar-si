@@ -864,10 +864,11 @@ export const page = String.raw`<!doctype html>
         return j.url;
       }
       function load(){
+        $('reloadSnapshot').disabled=true;
         if(offline){$('refresh').disabled=true;$('refresh').textContent='↻   Nalagam posnetek …'}
         $('progress').style.display='block';
         (offline?Promise.resolve(window.__DELORADAR_OFFLINE_DATA__):fetch((window.__DELORADAR_DATA_URL__||'./jobs.json'),{cache:'no-cache',headers:{accept:'application/json'}}).then(function(r){if(!r.ok)throw Error('Strežnik ni dosegljiv');return r.json()})).then(function(data){
-          jobs=(data.jobs||[]).map(function(j){var link=resolvedLink(j);return link===j.url?j:Object.assign({},j,{url:link})});sources=data.sources||[];planned=(data.planned||[]).filter(function(s){return s.name!=='Careerjet'});checkedAt=data.checkedAt||'';captureMode=data.captureMode||'full';lastFullCheckedAt=data.lastFullCheckedAt||'';
+          jobs=(data.jobs||[]).map(function(j){var link=resolvedLink(j);return link===j.url?j:Object.assign({},j,{url:link})});sources=data.sources||[];planned=(data.planned||[]).filter(function(s){return s.name!=='Careerjet'});checkedAt=data.checkedAt||'';captureMode=data.captureMode||'full';lastFullCheckedAt=data.lastFullCheckedAt||'';captureSummary=data.captureSummary||null;lastFullCaptureSummary=data.lastFullCaptureSummary||null;lastUpdatedSources=Array.isArray(data.lastUpdatedSources)?data.lastUpdatedSources:[];
           indexDuplicateGroups();updateStats();
           configureMulti('sourceFilter',sources.map(function(s){return s.name}),'Vsi portali');
           configureMulti('city',Array.from(new Set(jobs.map(function(j){return j.location}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'sl')}),'Vsi kraji');
@@ -880,9 +881,10 @@ export const page = String.raw`<!doctype html>
             $('updated').textContent='Posnetek zbran: '+(checkedAt?new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(checkedAt)):'—')+'. Kategorije so ocenjene iz nazivov; neznane regije so označene.';
           }else{
             var fullCapture=captureMode==='incremental'?lastFullCheckedAt:checkedAt;
-            $('updated').textContent='Zadnji celotni zajem: '+(fullCapture?localDateTime(new Date(fullCapture)):'—')+(data.captureSummary&&data.captureSummary.failed?' ('+data.captureSummary.successful+'/'+data.captureSummary.total+')':'');
+            var fullState=captureMode==='incremental'?lastFullCaptureSummary:captureSummary;
+            $('updated').textContent='Zadnji celotni zajem: '+(fullCapture?localDateTime(new Date(fullCapture)):'—')+(fullState&&fullState.failed?' ('+fullState.successful+'/'+fullState.total+')':'');
           }
-        }).catch(function(){noticeMessage('Oglasov trenutno ni mogoče pridobiti. Preveri povezavo in poskusi znova.');$('jobRows').innerHTML='<tr><td colspan="6" class="empty">Napaka pri pridobivanju podatkov.</td></tr>'}).finally(function(){$('progress').style.display='none';if(offline){$('refresh').disabled=false;$('refresh').textContent='↻   Preberi testni posnetek'}});
+        }).catch(function(){noticeMessage('Oglasov trenutno ni mogoče pridobiti. Preveri povezavo in poskusi znova.');$('jobRows').innerHTML='<tr><td colspan="6" class="empty">Napaka pri pridobivanju podatkov.</td></tr>'}).finally(function(){$('progress').style.display='none';$('reloadSnapshot').disabled=offline;if(offline){$('refresh').disabled=false;$('refresh').textContent='↻   Preberi testni posnetek'}});
       }
       ['search'].forEach(function(id){$(id).addEventListener('input',render)});
       ['sourceFilter','onlySaved','hideApplied','sort'].forEach(function(id){$(id).addEventListener('change',render)});
@@ -905,6 +907,8 @@ export const page = String.raw`<!doctype html>
       ['search'].forEach(function(id){$(id).addEventListener('input',persistFilters)});
       ['published','deadline','myStatus','sort','onlySaved','hideApplied'].forEach(function(id){$(id).addEventListener('change',persistFilters)});
       if(offline)$('refresh').addEventListener('click',load);
+      $('reloadSnapshot').addEventListener('click',load);
+      if(offline)$('reloadSnapshot').hidden=true;
       pager.addEventListener('click',function(e){var b=e.target.closest('[data-page]');if(!b||b.disabled)return;currentPage=Number(b.dataset.page);render(true);$('jobRows').scrollIntoView({behavior:'smooth',block:'start'})});
       pager.addEventListener('change',function(e){if(e.target.id!=='pageSize')return;pageSize=Number(e.target.value);persistFilters();render()});
       var backToTop=$('backToTop');
