@@ -111,5 +111,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:gov-parser]')
         run: node scripts/probe-gov-parser.mjs
 
+      - name: Potrdi javni IščiDelo podrobni opis
+        if: contains(github.event.pull_request.title, '[probe:iscidelo-parser]')
+        run: node scripts/probe-iscidelo-parser.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
