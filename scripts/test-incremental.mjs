@@ -12,7 +12,9 @@ const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
 sources: [{ id: 'optius', name: 'Optius', url: 'https://www.optius.com/', status: 'live', count: 1,
   likelyDuplicates: 1, special: 'ohrani' }], planned: [{ name: MJOB_SOURCE }, { name: 'SPAR Slovenija' }],
-  checkedAt: '2026-11-26T10:00:00Z', discovery: { linkedin: { preserved: true } } };
+  checkedAt: '2026-11-26T10:00:00Z', captureMode: 'full',
+  captureSummary: {total:1,successful:1,failed:0,retried:0,recovered:0,freshJobs:1,retainedJobs:0},
+  discovery: { linkedin: { preserved: true } } };
 const job = { id: 'mjob:264665', source: MJOB_SOURCE, title: 'Prodaja', company: 'ABC',
   location: 'Maribor', description: 'Pomoč pri prodaji', date: '', deadline: '', url: MJOB_URL + '/podrobnosti/264665' };
 const result = { jobs: [job], state: { checkedAt: { '264665': '2026-11-27T10:00:00Z' } },
@@ -29,12 +31,49 @@ assert.equal(merged.sources[1].mjob.total, 1844);
 assert.equal(merged.discovery.linkedin.preserved, true);
 assert.equal(merged.lastFullCheckedAt, previous.checkedAt);
 assert.equal(merged.captureMode, 'incremental');
+
+assert.deepEqual(merged.captureSummary, {
+  total: 1, successful: 1, failed: 0, retried: 0, recovered: 0,
+  freshJobs: 1, retainedJobs: 1,
+}, 'Ciljni zajem mora imeti lastno statistiko, ne povzetka celotnega zajema');
+assert.deepEqual(merged.lastFullCaptureSummary, previous.captureSummary,
+  'Obstoječi zadnji celotni povzetek ostane ločen od ciljnega');
+assert.equal(merged.sources[1].lastCheckedAt,'2026-11-27T10:00:00Z');
+assert.equal(merged.sources[1].lastSuccessAt,'2026-11-27T10:00:00Z');
+assert.equal(merged.sources[1].lastAttemptAt,'2026-11-27T10:00:00Z');
+assert.equal(merged.sources[1].captureStats.runs,1);
+assert.equal(merged.sources[1].captureStats.successes,1);
+assert.equal(merged.sources[1].captureStats.failures,0);
+assert.equal(merged.sources[1].notProvenDuplicate,1);
+assert.equal(merged.sources[0].notProvenDuplicate,1);
+
 assert.equal(merged.planned.length, 0, 'Blokirani SPAR ni javni kandidat');
 const second = mergeMjobSnapshot(merged, { ...result, jobs: [{ ...job, description: 'Nov opis' }] }, '2026-11-28T10:00:00Z');
 assert.equal(second.jobs.length, 2);
 assert.equal(second.jobs[1].description, 'Nov opis');
 assert.equal(second.sources.length, 2);
 assert.equal(second.lastFullCheckedAt, previous.checkedAt);
+
+assert.deepEqual(second.lastFullCaptureSummary,previous.captureSummary,
+  'Več zaporednih ciljnih posodobitev mora ohraniti isti povzetek polnega zajema');
+assert.equal(second.sources.find(s=>s.id==='mjob').captureStats.runs,2);
+assert.equal(second.sources.find(s=>s.id==='mjob').captureStats.successes,2);
+assert.equal(second.sources.find(s=>s.id==='mjob').lastSuccessAt,'2026-11-28T10:00:00Z');
+assert.equal(second.captureSummary.total,1);
+assert.equal(second.captureSummary.retainedJobs,1);
+const oldWithError = {...second, sources: second.sources.map(s => s.id !== 'mjob' ? s :
+  {...s, status:'stale', failureKind:'access-denied',
+    captureStats:{runs:3,successes:2,failures:1,retries:1,consecutiveFailures:1,consecutiveEmpty:0}})};
+const recovered = mergeMjobSnapshot(oldWithError,result,'2026-11-29T10:00:00Z');
+const recoveredSource=recovered.sources.find(s=>s.id==='mjob');
+assert.equal(recoveredSource.status,'live');
+assert.equal(recoveredSource.failureKind,null);
+assert.equal(recoveredSource.captureStats.runs,4);
+assert.equal(recoveredSource.captureStats.successes,3);
+assert.equal(recoveredSource.captureStats.failures,1);
+assert.equal(recoveredSource.captureStats.retries,1);
+assert.equal(recoveredSource.captureStats.consecutiveFailures,0);
+
 assert.deepEqual(second.jobs[0], merged.jobs[0]);
 assert.throws(() => mergeMjobSnapshot(previous, { ...result, jobs: [] }), /ni uspešno/);
 assert.throws(() => mergeMjobSnapshot(previous, { ...result, jobs: [{ ...job, url: 'http://bad/' }] }), /neveljaven/);
