@@ -143,6 +143,7 @@ if (process.argv.includes('--review')) {
     company: j => has(j.company),
     location: j => has(j.location) || has(j.locations),
     description: j => has(j.description),
+    descriptionPartial: j => has(j.description) && j.descriptionIsPartial === true,
     date: j => Number.isFinite(Date.parse(j.date || '')),
     deadline: j => Number.isFinite(Date.parse(j.deadline || '')),
     employmentType: j => has(j.employmentType),
