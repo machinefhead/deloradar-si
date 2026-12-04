@@ -103,5 +103,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:actual-details]')
         run: node scripts/probe-atama-nove-parser.mjs
 
+      - name: dm Slovenija - struktura javnega seznama in ene podstrani
+        if: contains(github.event.pull_request.title, '[probe:dm-fields]')
+        run: node scripts/probe-dm-job-details.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
