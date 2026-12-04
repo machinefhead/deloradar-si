@@ -29,7 +29,7 @@ import { getNovartis, NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { collectWithRetry, mergeFullCapture } from './resilient-capture.js';
 import { fetchEuresAdditional, excludeExistingEures, reuseRecentEuresJobs } from './eures-source.js';
 import { jobPostingDetails, readableJobText } from './job-details.js';
-import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails, parseMercatorDetails, parseKolektorDetails, parseAtamaDetails, parseNoveDetails } from './job-enrichment.js';
+import { enrichJobsProgressively, parseMojeDeloDetails, parseZaposlitevInfoDetails, parseKarieraDetails, parseOptiusDetails, parseGovDetails, parseRekruterDetails, parseMercatorDetails, parseKolektorDetails, parseAtamaDetails, parseNoveDetails, parseIscideloDetails } from './job-enrichment.js';
 
 // Naslov poda ZRSZ in ostane v zaščiteni GitHub Actions skrivnosti.
 const ZRSZ_JSON_URL = process.env.ZRSZ_JSON_URL?.trim();
@@ -810,7 +810,11 @@ async function getIscidelo() {
     jobs.push(...results.flatMap(r => r.value));
     if (p + 2 <= pagination.total) await new Promise(resolve => setTimeout(resolve, 250));
   }
-  return [...new Map(jobs.map(job => [job.id, job])).values()];
+  const unique=[...new Map(jobs.map(job => [job.id, job])).values()];
+  return enrichJobsProgressively(unique, await previousJobs(), {
+    name: 'IščiDelo', limit: detailLimit('DETAIL_ISCIDELO_LIMIT', 12), concurrency: 2,
+    getDetails: job => getText(job.url), parseDetails: parseIscideloDetails,
+  });
 }
 async function collect() {
   if (cached && Date.now() - cachedAt < CACHE_MS) return cached;
