@@ -24,8 +24,8 @@ assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[c
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
 assert.match(pagesWorkflow, /ZRSZ_VERIFY_NEW_LIMIT: '80'/,
   'Redni 12-urni zajem preveri do 80 novih ZRSZ povezav');
-assert.match(pagesWorkflow, /NOVARTIS_MAX_DETAILS: '16'\s*\n\s*MJOB_NEW_LIMIT: '36'/, 'Redni Novartis zajem mora dovoliti 16 podrobnosti');
-assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '36'\s*\n\s*run: npm run build/,
+assert.match(pagesWorkflow, /NOVARTIS_MAX_DETAILS: '16'\s*\n\s*MJOB_NEW_LIMIT: '48'/, 'Redni Novartis zajem mora dovoliti 16 podrobnosti');
+assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '48'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 24 podrobnosti');
 import { page } from '../source/page.js';
 assert.match(page, /Nalaganje oglasov/, 'Začetni prikaz opisuje prenos že zbranega posnetka');
