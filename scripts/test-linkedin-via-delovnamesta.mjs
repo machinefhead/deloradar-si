@@ -195,3 +195,35 @@ assert.equal(limitedCalls.length, 4, 'Po prvi omejitvi ni novih zahtevkov');
 assert.equal(limitedLoc.jobs.length, 5, 'Ob omejitvi obdrži že objavljene oglase');
 
 console.log('LinkedIn prek DelovnaMesta.si: JSON-LD, izvirni URL, država, rok in predpomnilnik uspešni.');
+
+
+// Več obstoječih oglasov brez kraja: največ 12 preverjanj iz skupne
+// HTTP kvote, preostala stara mesta ostanejo brez ugibanja.
+const repairUrls=Array.from({length:13},(_,i)=>
+  'https://delovnamesta.si/zaposlitev/lokacija-' + String(100000+i));
+const repairSitemap='<urlset>'+repairUrls.map(url=>
+  '<url><loc>'+url+'</loc><lastmod>2026-11-26</lastmod></url>').join('')+'</urlset>';
+const prior=repairUrls.map((viaUrl,i)=>({
+  ...noCityOld,viaUrl,id:'linkedin:'+String(4494999236+i),
+  deadline:'2026-12-10',location:'',
+}));
+const checkedUrls=Object.fromEntries(repairUrls.map(url=>[url,'2026-11-26']));
+const repairCalls=[];
+const repaired=await getLinkedinViaDelovnaMesta({
+  previous:prior,previousState:checkedUrls,maxScan:20,now:'2026-12-01',
+  fetchText:async url=>{
+    repairCalls.push(url);
+    if(url.endsWith('.xml'))return repairSitemap;
+    const i=repairUrls.indexOf(url);
+    if(i<0)throw Error('Neznan testni URL');
+    return posting({...linkedIn,
+      url:'https://si.linkedin.com/jobs/view/inzenir-primer-'+String(4494999236+i),
+      jobLocation:{address:{addressLocality:'Ljubljana',addressCountry:'SI'}}});
+  },
+});
+assert.equal(repaired.jobs.length,13);
+assert.equal(repaired.progress.locationAttempted,12);
+assert.equal(repaired.progress.locationResolved,12);
+assert.equal(repaired.progress.locationMissing,1);
+assert.equal(repairCalls.length,13,'En uradni sitemap in največ 12 posameznih oglasov');
+assert.equal(Object.keys(repaired.state.__locationRechecked||{}).length,12);
