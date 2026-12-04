@@ -233,12 +233,36 @@ export function parseGovDetails(html, job) {
   const details = {};
   const blocks = [...article.matchAll(/<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>([\s\S]*?)(?=<h[2-4]\b|$)/gi)];
   for (const block of blocks) {
-    const heading = stripPublishedContacts(block[2]).toLocaleLowerCase('sl');
+    const heading = stripPublishedContacts(block[2]).toLocaleLowerCase('sl')
+      .replace(/\s+/g,' ').replace(/:\s*$/,'').trim();
     const content = stripPublishedContacts(block[3]).slice(0, 12000);
     if (!content) continue;
-    if (/^opis delovnega mesta/.test(heading)) details.description = content;
-    else if (/^delovne naloge/.test(heading)) details.responsibilities = content;
-    else if (/^zahteve za prijavo/.test(heading)) details.requirements = content;
+    let field = '';
+    if (/^opis (?:delovnega mesta|dela)\b/.test(heading)) field = 'description';
+    else if (/^(?:delovne|ključne|glavne)\s+naloge\b|^naloge delovnega mesta\b/.test(heading))
+      field = 'responsibilities';
+    else if (/^(?:zahteve za prijavo|pogoji za opravljanje dela|pogoji za zasedbo|zaželena znanja|posebni pogoji)\b/.test(heading))
+      field = 'requirements';
+    else if (/^(?:nudimo|ponujamo|kaj nudimo|naša ponudba)\b/.test(heading))
+      field = 'benefits';
+    if (field) details[field] = [details[field], content].filter(Boolean).join('\n\n').slice(0, 16000);
+  }
+  // Novi uradni razpisi pogosto nimajo naslova "Opis delovnega mesta":
+  // objavijo ločene razdelke "Ključne naloge", "Pogoji ..." in "Nudimo".
+  // Kot opis smemo uporabiti samo te razdelke, ne prijavnih postopkov,
+  // kontaktov in splošnih pojasnil.
+  if (!details.description) {
+    const combined = [details.responsibilities, details.requirements, details.benefits]
+      .filter(Boolean).join('\n\n').slice(0,20000);
+    if (combined.length >= 50) details.description = combined;
+  }
+  // Kraj je izrecno naveden v uradni stranski tabeli posameznega razpisa.
+  // Ne sklepamo ga iz imena ministrstva, naslova ali kraja prijave.
+  const info = article.match(/<ul\b[^>]*class=["'][^"']*\bemployment-info\b[^"']*["'][^>]*>([\s\S]*?)<\/ul>/i)?.[1] || '';
+  const place = info.match(/<li\b[^>]*>\s*<strong\b[^>]*>\s*Kraj opravljanja dela\s*<\/strong>\s*<span\b[^>]*>([\s\S]*?)<\/span>\s*<\/li>/i)?.[1];
+  const location = stripPublishedContacts(place || '').slice(0, 250);
+  if (location && location.length >= 2 && !/\b(?:telefon|e-pošta|kontakt)\b/i.test(location)) {
+    details.location = location;
   }
   return Object.keys(details).length ? details : null;
 }

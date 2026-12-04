@@ -107,5 +107,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:dm-parser]')
         run: node scripts/probe-dm-detail-parser.mjs
 
+      - name: Preveri resnični novi GOV.SI razpis in kraj dela
+        if: contains(github.event.pull_request.title, '[probe:gov-parser]')
+        run: node scripts/probe-gov-parser.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
