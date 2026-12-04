@@ -969,6 +969,31 @@ assert.match(govDetail.requirements,/Visoka izobrazba/);
 assert.match(govDetail.responsibilities,/Priprava poročil/);
 assert.ok(!JSON.stringify(govDetail).includes('kontakt@example.com'),'Ne zbiraj kontaktov fizičnih oseb');
 assert.equal(parseGovDetails(govFixture,{...govJob,url:'https://www.gov.si/zbirke/delovna-mesta/drugo/'}),null);
+
+const govNew='<link rel="canonical" href="'+govJob.url+'"><article class="employment-page">'+
+  '<h2>Nudimo</h2><p>Urejeno delovno okolje in možnost dodatnega izobraževanja.</p>'+
+  '<h2>Ključne naloge</h2><p>Vodenje investicij v vodno infrastrukturo in priprava strokovnih poročil.</p>'+
+  '<h2>Pogoji za opravljanje dela</h2><p>Ustrezna tehnična izobrazba in delovne izkušnje.</p>'+
+  '<h2>Zaželena znanja, osebne sposobnosti in veščine</h2><p>Izkušnje z javnimi naročili.</p>'+
+  '<h2>Postopek prijave in izbire</h2><p>Prijavite se prek portala in naložite dokumente.</p>'+
+  '<h2>Kontaktna oseba za dodatne informacije</h2><p>kontakt@example.com 031 111 222</p>'+
+  '<h2>Pojasnila</h2><p>Drugi splošni pogoji postopka.</p>'+
+  '<ul class="list-small employment-info"><li><strong>Številka zadeve</strong><span>123-45/2026</span></li>'+
+  '<li><strong>Kraj opravljanja dela</strong><span> Celje </span></li></ul></article>';
+const govRich=parseGovDetails(govNew,govJob);
+assert.equal(govRich.location,'Celje');
+assert.match(govRich.description,/Vodenje investicij/);
+assert.match(govRich.description,/Ustrezna tehnična izobrazba/);
+assert.match(govRich.description,/Urejeno delovno okolje/);
+assert.match(govRich.responsibilities,/Vodenje investicij/);
+assert.match(govRich.requirements,/javnih naročili/);
+assert.match(govRich.benefits,/izobraževanja/);
+for (const phrase of ['kontakt@example.com','031 111 222','Prijavite se prek portala','Drugi splošni pogoji']) {
+  assert.ok(!JSON.stringify(govRich).includes(phrase),'GOV.SI ne shranjuj osebnih kontaktov ali prijavnih postopkov');
+}
+assert.equal(parseGovDetails(govNew.replace('Celje',''),govJob).location,undefined);
+assert.equal(parseGovDetails(govNew,{...govJob,url:'https://www.gov.si/zbirke/delovna-mesta/drugo/'}),null);
+
 const rekJob = {source:'Rekruter',id:'rekruter:8794771',title:'Operater CNC strojev - Dobova',
   url:'https://zaposlitev.rekruter.si/jobs/8794771-operater-cnc-strojev-dobova'};
 const rekData={'@type':'JobPosting',title:rekJob.title,
