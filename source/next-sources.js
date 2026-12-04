@@ -1,6 +1,7 @@
 // Dodatni javni seznami delodajalcev in portalov.
 // Razpoložljive podatke JobPosting dopolnimo brez dodatnih obiskov strani.
-import { jobPostingDetails } from './job-details.js';
+import { jobPostingDetails, readableJobText } from './job-details.js';
+import { enrichJobsProgressively, contentOfClassDiv } from './job-enrichment.js';
 
 const DM_LIST = 'https://www.dm-jobs.si/job-listing/';
 const NOVA_SITEMAP = 'https://novapriloznost.si/job_listing-sitemap.xml';
@@ -62,10 +63,85 @@ export function parseDmPage(html, now = Date.now()) {
     const actualCity = firstAddress && tidy(nodes[firstAddress.city] || nodes[firstAddress.altCity]);
     // Poštni kraj se lahko razlikuje od dejanskega kraja dela.
     const town = actualCity || address.match(/\b\d{4}\s+(.+)$/)?.[1] || address;
+    const hours = tidy(nodes[item.workHours]), type = tidy(nodes[item.jobType]);
+    const category = tidy(nodes[item.category]), workplace = tidy(nodes[item.workPlaceType]);
     jobs.set(id, { id: 'dm:' + id, source: 'dm Slovenija', title, company: 'dm Slovenija',
-      location: town, date: '', deadline: Number.isFinite(due) ? new Date(due).toISOString() : '', url });
+      location: town, date: '', deadline: Number.isFinite(due) ? new Date(due).toISOString() : '', url,
+      ...(hours ? {workHours: hours} : {}),
+      ...(type ? {employmentType: type} : {}),
+      ...(category ? {jobCategory: category} : {}),
+      ...(workplace ? {workplaceType: workplace} : {}) });
   }
   return { count, ids: [...ids], jobs: [...jobs.values()] };
+}
+
+
+
+function safeDmText(value, maxLength=20000) {
+  return readableJobText(value).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').trim().slice(0,maxLength);
+}
+function sameDmTitle(a,b) {
+  const clean=value=>safeDmText(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase();
+  return clean(a)===clean(b);
+}
+export function parseDmDetails(html, job, now=Date.now()) {
+  const id=String(job?.id||'').replace(/^dm:/,'');
+  if(job?.source!=='dm Slovenija'||!/^\d{3,10}$/.test(id))return null;
+  let url;
+  try {url=new URL(job.url)} catch{return null}
+  const seg=url.pathname.split('/').filter(Boolean);
+  if(url.origin!=='https://www.dm-jobs.si'||url.search||url.hash||
+     seg.length!==3||seg[0]!=='job'||seg[2]!==id||!/^[a-z0-9-]+$/i.test(seg[1]))return null;
+  const h1=String(html).match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if(!h1 || !sameDmTitle(h1,job.title))return null;
+  const script=html.match(/<script\b[^>]*id=["']__NUXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
+  let nodes=[];
+  try{nodes=JSON.parse(script||'[]')}catch{}
+  if(!Array.isArray(nodes)||nodes.length>30000)return null;
+  const info=nodes.find(item=>item&&typeof item==='object'&&!Array.isArray(item)&&
+    Number.isInteger(item.jobId)&&Number.isInteger(item.jobInviteUrl)&&
+    nodes[item.jobId]===id&&String(nodes[item.jobInviteUrl]||'').replace(/\/$/,'')===job.url.replace(/\/$/,''));
+  if(!info)return null;
+  const postings=[];
+  for(const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
+    try{
+      const data=JSON.parse(m[1]);
+      const items=Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
+      postings.push(...items.filter(x=>x&&
+        (x['@type']==='JobPosting'||Array.isArray(x['@type'])&&x['@type'].includes('JobPosting'))));
+    }catch{}
+  }
+  const posting=postings.find(x=>sameDmTitle(x.title,job.title));
+  if(!posting)return null;
+  const identifier=typeof posting.identifier==='object'?posting.identifier?.value:posting.identifier;
+  if(/^\d{3,10}$/.test(String(identifier||''))&&String(identifier)!==id)return null;
+  const due=Date.parse(posting.validThrough||'');
+  if(Number.isFinite(due)&&due<now)return null;
+  const details=jobPostingDetails(posting);
+  const ownDescription=safeDmText(details.description||nodes[info.description]||'');
+  // Omeji podrazdelke na en vsebinski blok delovnega mesta:
+  // razredi "profile" ali "benefits" se lahko pojavijo tudi v navigaciji.
+  const contentRoot=contentOfClassDiv(html,'job-detail-description');
+  const sections={
+    responsibilities:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'tasks')):'',
+    requirements:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'profile')):'',
+    benefits:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'benefits')):'',
+  };
+  if(ownDescription.length<60 && !Object.values(sections).some(x=>x.length>=60))return null;
+  details.description=ownDescription||Object.values(sections).filter(Boolean).join('\n\n').slice(0,20000);
+  for(const [key,value] of Object.entries(sections))if(value)details[key]=value;
+  for(const key of ['description','requirements','responsibilities','benefits','skills','employmentType','workHours']){
+    if(typeof details[key]==='string')details[key]=safeDmText(details[key]);
+  }
+  const hours=typeof nodes[info.workHours]==='string'?safeDmText(nodes[info.workHours],200):'';
+  if(hours && !details.workHours)details.workHours=hours;
+  const type=typeof nodes[info.jobType]==='string'?safeDmText(nodes[info.jobType],200):'';
+  if(type && !details.employmentType)details.employmentType=type;
+  const published=Date.parse(posting.datePosted||nodes[info.datePosted]||'');
+  if(Number.isFinite(published))details.date=new Date(published).toISOString();
+  return details;
 }
 
 export function parseDmListings(html, now = Date.now()) {
@@ -74,7 +150,7 @@ export function parseDmListings(html, now = Date.now()) {
   return page.jobs;
 }
 
-export async function getDm({ fetchText = getPublicText, now = Date.now(), pauseMs = 300 } = {}) {
+export async function getDm({ fetchText = getPublicText, now = Date.now(), pauseMs = 300, previous = [], maxDetails = 0 } = {}) {
   const first = parseDmPage(await fetchText(DM_LIST), now);
   const ids = new Set(first.ids), jobs = new Map(first.jobs.map(j => [j.id, j]));
   const pages = Math.ceil(first.count / 10);
@@ -93,7 +169,22 @@ export async function getDm({ fetchText = getPublicText, now = Date.now(), pause
     for (const job of next.jobs) jobs.set(job.id, job);
   }
   if (ids.size !== first.count) throw Error('dm: nepopolno straničenje');
-  return [...jobs.values()];
+  const current=[...jobs.values()];
+  if (!maxDetails) return current;
+  const enriched=await enrichJobsProgressively(current, previous, {
+    name: 'dm Slovenija', limit: maxDetails, concurrency: 1, now,
+    getDetails: job => fetchText(job.url), parseDetails: parseDmDetails,
+  });
+  const previously=new Map(previous.filter(j=>j.source==='dm Slovenija').map(j=>[j.id,j]));
+  for(const job of enriched) {
+    const older=previously.get(job.id);
+    // Datum preverjene objave ni na vseh DM seznamih, zato ga lahko ponovno
+    // uporabimo samo pri nespremenjenem ID-ju, URL-ju in naslovu.
+    if(!job.date && older?.date && older.detailsFetchedAt &&
+        older.url===job.url && older.title===job.title)
+      job.date=older.date;
+  }
+  return enriched;
 }
 
 export function parseNovaPriloznostSitemap(xml) {

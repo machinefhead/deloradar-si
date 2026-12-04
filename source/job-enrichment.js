@@ -320,7 +320,7 @@ export function parseKolektorDetails(html, job) {
 
 // Varno izlušči en označen HTML div z vsemi vgnezdenimi divi.
 // Ne prebiramo sosednjih razpisov, prijavnih obrazcev ali kontaktov.
-function contentOfClassDiv(html, classToken) {
+export function contentOfClassDiv(html, classToken) {
   const elements=/<\/?div\b[^>]*>/gi;
   let tag;
   while ((tag=elements.exec(html))) {

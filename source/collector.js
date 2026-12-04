@@ -830,7 +830,7 @@ async function collect() {
     zrszDiagnostics = result.stats;
     return result.jobs;
   });
-  collectors.push(() => getDm(), () => getNovaPriloznost(), () => getManpower({
+  collectors.push(() => getDm({ previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_DM_LIMIT', 8) }), () => getNovaPriloznost(), () => getManpower({
     previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_MANPOWER_LIMIT', 20),
   }), () => getWhc({ previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_WHC_LIMIT', 24) }),
   () => getStudentWork(), () => getCompeto({ previous: baseline.jobs || [] }), () => getCeltra(),
