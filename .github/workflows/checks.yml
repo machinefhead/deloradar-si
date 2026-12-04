@@ -107,5 +107,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:dm-parser]')
         run: node scripts/probe-dm-detail-parser.mjs
 
+      - name: GOV.SI javni podatki dveh izbranih razpisov
+        if: contains(github.event.pull_request.title, '[probe:gov-details]')
+        run: node scripts/probe-gov-details.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
