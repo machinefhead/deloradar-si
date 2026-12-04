@@ -235,6 +235,19 @@ for (const [now, expected] of [
   ['2026-12-02T17:23:00Z','2026-12-03T05:23:00.000Z'],
   ['2027-03-28T01:00:00Z','2027-03-28T05:23:00.000Z']
 ]) assert.equal(scheduleContext.nextPlannedCapture(new Date(now)).toISOString(), expected);
+assert.equal(scheduleContext.nextPlannedCapture(
+  new Date('2026-12-04T22:00:00Z'),'2026-12-04T20:36:31Z').toISOString(),
+  '2026-12-05T05:47:00.000Z',
+  'Ko prvi jutranji termin še ni devet ur po zadnjem zajemu, lahko izvede rezervni termin');
+assert.equal(scheduleContext.nextPlannedCapture(
+  new Date('2026-12-04T22:00:00Z'),'2026-12-04T19:00:00Z').toISOString(),
+  '2026-12-05T05:23:00.000Z',
+  'Ko je polni zajem dovolj star, ostane osnovni jutranji termin');
+assert.equal(scheduleContext.nextPlannedCapture(
+  new Date('2026-12-04T22:00:00Z'),'2026-12-04T22:30:00Z').toISOString(),
+  '2026-12-05T05:23:00.000Z',
+  'Pri datumu iz prihodnosti brez verodostojne osnove ne ugibamo o prestavitvi');
+
 const sourceElements = new Map(['sourceStatus', 'sourceInsights', 'sourceInsightsBody', 'sourceSummary', 'sourcesNum', 'planned', 'notice']
   .map(id => [id, { innerHTML: '', textContent: '' }]));
 const sourceFooter = { textContent: '' };
