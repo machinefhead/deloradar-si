@@ -382,7 +382,7 @@ export function parseAtamaDetails(html, job, now = Date.now()) {
     if(cells.length!==2)continue;
     const key=publicJobText(cells[0][1],120).toLocaleLowerCase('sl').replace(/\s*:\s*$/,'');
     if(!key||key.includes('kontakt')||key.includes('prijav'))continue;
-    const value=publicJobText(cells[1][1]);
+    const value=key==='veljavnost oglasa' ? readableJobText(cells[1][1]).trim() : publicJobText(cells[1][1]);
     if(value)fields.set(key,value);
   }
   const about=fields.get('o podjetju')||'';
@@ -410,7 +410,7 @@ export function parseAtamaDetails(html, job, now = Date.now()) {
     const valid=new Date(Date.UTC(y,m-1,d));
     if(valid.getUTCFullYear()===y && valid.getUTCMonth()+1===m && valid.getUTCDate()===d){
       const iso=valid.toISOString().slice(0,10);
-      if(iso>=new Date(now).toISOString().slice(0,10))details.deadline=iso;
+      details.deadline=iso; // Ohranimo izvirni datum, tudi če je objava na portalu zastarela.
     }
   }
   return details;
