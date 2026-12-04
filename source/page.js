@@ -216,6 +216,21 @@ export const page = String.raw`<!doctype html>
     .insightcard ul{margin:7px 0 0;padding-left:21px}
     .insightcard li{margin:4px 0;overflow-wrap:anywhere}
     .insightcard li:last-child{margin-bottom:0}
+    .insightcard h3{margin:0 0 10px;font-size:14px;font-weight:750;color:#f0e9ff}
+    .insightcard .insightmuted{color:var(--muted);font-size:12px}
+    .insight-wide{grid-column:1/-1}
+    .insightgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+    .insightmetric{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px}
+    .insightmetric span{display:block;color:var(--muted);font-size:11px}
+    .insightmetric strong{display:block;font-size:16px;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .insightcard details{margin-top:8px}
+    .insightcard details>summary{cursor:pointer;color:#d9d1ef;font-weight:650;font-size:12px}
+    .capture-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 17px 0;color:var(--muted);font-size:12px}
+    .capture-actions button{border:1px solid var(--line);border-radius:8px;background:var(--field);color:#e2d9f3;padding:8px 12px;cursor:pointer;white-space:nowrap;font:inherit}
+    .capture-actions button:disabled{opacity:.55;cursor:default}
+    .capture-actions button:focus-visible{outline:2px solid #b3a4ff;outline-offset:2px}
+    @media(max-width:1000px){.insightgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
     @media(max-width:770px){
       .sidebar>.panel:first-of-type{padding:18px}
       .filtergroup{margin-bottom:18px}
@@ -224,6 +239,10 @@ export const page = String.raw`<!doctype html>
       .actions .sortselect{grid-column:1/-1;flex:none}
       .capture-details .sourceinsights-body{grid-template-columns:1fr;padding:12px}
       .capture-details>summary{padding:15px;font-size:13px}
+      .capture-actions{align-items:flex-start;flex-direction:column;padding:12px 12px 0}
+      .capture-actions button{width:100%;text-align:center}
+      .insightgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+
       .insightcard{padding:14px}
     }
   </style>
@@ -236,13 +255,13 @@ export const page = String.raw`<!doctype html>
     <div class="content"><aside class="sidebar"><div class="panel"><div class="filterhead"><div class="sectionlabel">Filtriraj oglase</div><button class="clear" id="clear" type="button">Počisti</button></div><div class="filtergroup"><label for="search">Naziv, podjetje ali kraj</label><input class="field" type="search" id="search" placeholder="npr. električar, Maribor" autocomplete="off"></div><div class="filtergroup"><label for="sourceFilter">Zaposlitveni portal</label><select class="field" id="sourceFilter"><option value="">Vsi povezani</option><option>Optius</option><option>Kariera.si</option></select></div><div class="filtergroup"><label for="place">Lokacija</label><input class="field" id="place" placeholder="Cela Slovenija"></div><div class="filtergroup"><label>Moje oznake</label><label class="checkrow"><input type="checkbox" id="onlySaved"> Samo shranjeni</label><label class="checkrow"><input type="checkbox" id="hideApplied"> Skrij kontaktirane</label></div></div>
       <div class="panel sourcespanel"><div class="sectionlabel">Stanje povezav</div><details class="sourcedetails" id="sourceDetails"><summary id="sourcesToggle"><span id="sourceSummary" class="sourcesummary" role="status">Preverjam povezave …</span><span class="combo-chevron" aria-hidden="true"></span></summary><div class="sourceslist" id="sourceStatus"><div class="sourceitem"><span class="name">Preverjam vire …</span></div></div><div class="srcfooter">Samodejni celotni zajem vsakih 12 ur.</div></details></div></aside>
     <button class="backtotop" id="backToTop" type="button" aria-label="Na vrh strani" title="Na vrh strani" hidden>↑</button>
-    <main class="mainpanel"><div class="tablehead"><h2>Aktualna delovna mesta <span class="countsub" id="found">Pridobivam oglase …</span></h2><div class="actions"><select id="sort" class="sortselect" aria-label="Razvrščanje"><option value="new">Najnovejši najprej</option><option value="title">Po nazivu A–Ž</option><option value="source">Po viru</option></select><button class="outline" id="exportFiltered" type="button" title="Prenesi vse zadetke trenutnih filtrov in izbranega združevanja dvojnikov">↓ Izvozi filtrirane (JSON)</button><button class="outline" id="exportAll" type="button" title="Prenesi vse izvorne oglase iz trenutnega posnetka, ne glede na filtre">↓ Izvozi vse (JSON)</button></div></div><div id="activeFilters" class="activefilters" aria-label="Aktivni filtri" hidden></div><div id="notice" role="status" aria-live="polite"></div><div class="tablewrap"><div id="progress" class="loader"></div><table class="listtable"><thead><tr><th style="width:35%">Delovno mesto</th><th style="width:15%">Lokacija</th><th style="width:14%">Portal</th><th style="width:12%">Objava</th><th style="width:12%">Status</th><th style="width:12%">Oglas</th></tr></thead><tbody id="jobRows"><tr><td colspan="6" class="empty">Nalaganje oglasov …</td></tr></tbody></table><div class="more" id="summary">Klikni naziv za podrobnosti ali ↗ za izvorno objavo.</div></div><details class="sourceinsights capture-details" id="sourceInsights"><summary>Podrobnosti zajema, stanje virov in dvojniki</summary><div id="sourceInsightsBody" class="sourceinsights-body"></div></details></main></div>
+    <main class="mainpanel"><div class="tablehead"><h2>Aktualna delovna mesta <span class="countsub" id="found">Pridobivam oglase …</span></h2><div class="actions"><select id="sort" class="sortselect" aria-label="Razvrščanje"><option value="new">Najnovejši najprej</option><option value="title">Po nazivu A–Ž</option><option value="source">Po viru</option></select><button class="outline" id="exportFiltered" type="button" title="Prenesi vse zadetke trenutnih filtrov in izbranega združevanja dvojnikov">↓ Izvozi filtrirane (JSON)</button><button class="outline" id="exportAll" type="button" title="Prenesi vse izvorne oglase iz trenutnega posnetka, ne glede na filtre">↓ Izvozi vse (JSON)</button></div></div><div id="activeFilters" class="activefilters" aria-label="Aktivni filtri" hidden></div><div id="notice" role="status" aria-live="polite"></div><div class="tablewrap"><div id="progress" class="loader"></div><table class="listtable"><thead><tr><th style="width:35%">Delovno mesto</th><th style="width:15%">Lokacija</th><th style="width:14%">Portal</th><th style="width:12%">Objava</th><th style="width:12%">Status</th><th style="width:12%">Oglas</th></tr></thead><tbody id="jobRows"><tr><td colspan="6" class="empty">Nalaganje oglasov …</td></tr></tbody></table><div class="more" id="summary">Klikni naziv za podrobnosti ali ↗ za izvorno objavo.</div></div><details class="sourceinsights capture-details" id="sourceInsights"><summary>Podrobnosti zajema, stanje virov in dvojniki</summary><div class="capture-actions"><span id="snapshotHint">Prikaz temelji na zadnjem objavljenem posnetku, ne na času objave kode.</span><button id="reloadSnapshot" type="button">Preberi najnovejši posnetek</button></div><div id="sourceInsightsBody" class="sourceinsights-body"></div></details></main></div>
     <dialog id="jobDialog" class="jobdialog" aria-labelledby="detailTitle"><button id="closeJobDialog" class="detailclose" type="button" aria-label="Zapri podrobnosti">×</button><div id="jobDetailBody"></div></dialog>
   </div>
   <script>
     (function(){
       'use strict';
-      var jobs=[], sources=[], planned=[], checkedAt='', captureMode='', lastFullCheckedAt='', state={};
+      var jobs=[], sources=[], planned=[], checkedAt='', captureMode='', lastFullCheckedAt='', captureSummary=null, lastFullCaptureSummary=null, lastUpdatedSources=[], state={};
       var key='deloradar-status-v1';
       try {state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){state={}}
       var $=function(id){return document.getElementById(id)};
@@ -512,14 +531,75 @@ export const page = String.raw`<!doctype html>
           var statusText=s.status==='live'?s.count+' oglasov':s.status==='stale'?s.count+' ohranjenih oglasov – zadnji zajem ni uspel':'Ni odziva';
           return '<div class="sourceitem"><a class="name" target="_blank" rel="noopener noreferrer" href="'+safe(s.url)+'">'+safe(s.name)+' ↗</a><span class="pill '+(s.status!=='live'?'err':'')+'" aria-label="'+safe(statusText)+'" title="'+safe(statusText)+'">'+(s.status==='live'||s.status==='stale'?s.count.toLocaleString('sl-SI'):'—')+'</span></div>'; }).join('');
         var insights=[];
+        var mode=typeof captureMode==='string'?captureMode:'full';
+        var snapshotAt=typeof checkedAt==='string'?checkedAt:'';
+        var fullAt=mode==='incremental'?(typeof lastFullCheckedAt==='string'?lastFullCheckedAt:''):snapshotAt;
+        var report=typeof captureSummary!=='undefined'&&captureSummary?captureSummary:null;
+        var fullReport=mode==='incremental'
+          ?(typeof lastFullCaptureSummary!=='undefined'?lastFullCaptureSummary:null):report;
+        var targetIds=typeof lastUpdatedSources!=='undefined'&&Array.isArray(lastUpdatedSources)?lastUpdatedSources:[];
+        var formatTime=function(value){
+          var time=Date.parse(value||'');
+          return Number.isFinite(time)?new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(time)):'ni podatka';
+        };
+        var showCount=function(value){return Number(value||0).toLocaleString('sl-SI')};
+        var freshSources=sources.filter(function(src){return src.status==='live'}).length;
+        var staleSources=sources.filter(function(src){return src.status==='stale'}).length;
+        var errorSources=sources.filter(function(src){return src.status==='error'}).length;
+        var groupCounts=new Map();
+        jobs.forEach(function(job){if(job.duplicateGroup)groupCounts.set(job.duplicateGroup,(groupCounts.get(job.duplicateGroup)||0)+1)});
+        var validGroups=Array.from(groupCounts.values()).filter(function(size){return size>=2});
+        var groupedRecords=validGroups.reduce(function(sum,size){return sum+size},0);
+        var partialDescriptions=jobs.filter(function(job){return job.descriptionIsPartial===true}).length;
+        var targetNames=targetIds.map(function(id){var found=sources.find(function(src){return src.id===id});return found?found.name:id});
+        var firstSummary=mode==='incremental'
+          ?'Ciljni zajem: '+(targetNames.length?targetNames.map(safe).join(', '):'vir ni zabeležen')
+          :'Celotni zajem';
+        var ageHours=Date.parse(fullAt||'');
+        ageHours=Number.isFinite(ageHours)?(Date.now()-ageHours)/3600000:NaN;
+        var oldFull=Number.isFinite(ageHours)&&ageHours>14;
+        var tile=function(name,value){return '<div class="insightmetric"><span>'+name+'</span><strong>'+showCount(value)+'</strong></div>'};
+        var overview='<h3>Posnetek in čas zajema</h3><p><strong>Vrsta zadnje spremembe:</strong> '+firstSummary+'</p>'+
+          '<p><strong>Zadnji celotni zajem:</strong> '+safe(formatTime(fullAt))+
+          ' · <strong>Podatki posnetka:</strong> '+safe(formatTime(snapshotAt))+'</p>'+
+          (mode==='incremental'
+            ?'<p><strong>Rezultat ciljnega zajema:</strong> '+(report?showCount(report.successful)+' / '+showCount(report.total)+' uspešnih virov · '+showCount(report.freshJobs)+' na novo osveženih oglasov':'povzetek ni na voljo')+'</p>'
+            :'')+
+          (fullReport&&Number.isInteger(fullReport.total)
+            ?'<p><strong>Zadnji celotni zajem po virih:</strong> '+showCount(fullReport.successful)+' / '+showCount(fullReport.total)+
+              ' uspešnih · '+showCount(fullReport.failed)+' neuspešnih · '+showCount(fullReport.retainedJobs)+' ohranjenih oglasov iz neuspešnih virov.</p>'
+            :'')+
+          '<div class="insightgrid">'+tile('Uspešni viri',freshSources)+tile('Ohranjeni viri',staleSources)+
+            tile('Neuspešni viri',errorSources)+tile('Oglasi v posnetku',jobs.length)+'</div>'+
+          (oldFull?'<p><strong>Zadnji celotni zajem je starejši od 14 ur.</strong> Preveri urnik v GitHub Actions; nove objave kode same po sebi ne pomenijo novega zajema.</p>':'')+
+          '<p class="insightmuted">Števci opisujejo zadnji objavljeni posnetek jobs.json. Objava popravka kode ne spremeni statistik, dokler ne steče nov zajem.</p>';
+        insights.push(overview);
+        var described=jobs.filter(function(job){return !!String(job.description||'').trim()}).length;
+        var located=jobs.filter(function(job){return !!String(job.location||'').trim()}).length;
+        var companies=jobs.filter(function(job){return !!String(job.company||'').trim()}).length;
+        var deadlines=jobs.filter(function(job){return !!String(job.deadline||'').trim()}).length;
+        insights.push('<h3>Popolnost objavljenih podatkov</h3>'+
+          '<p><strong>Opisi:</strong> '+showCount(described)+' / '+showCount(jobs.length)+
+          ' · <strong>kraji:</strong> '+showCount(located)+' / '+showCount(jobs.length)+
+          ' · <strong>delodajalci:</strong> '+showCount(companies)+' / '+showCount(jobs.length)+
+          ' · <strong>roki:</strong> '+showCount(deadlines)+' / '+showCount(jobs.length)+'.</p>'+
+          (partialDescriptions?'<p>Od opisov je '+showCount(partialDescriptions)+' izrecno označenih kot delnih (npr. RSS), ne kot potrjen celoten opis.</p>':'')+
+          '<p class="insightmuted">Manjkajoč podatek pomeni, da ni bil potrjen v objavljenem posnetku; ne izmišljamo si ga.</p>');
+        insights.push('<h3>Dvojniki med viri</h3><p><strong>'+showCount(validGroups.length)+
+          ' verjetnih skupin</strong> · '+showCount(groupedRecords)+
+          ' izvornih oglasov, označenih v skupinah. Vsi ostanejo v izvozu izvornih oglasov.</p>'+
+          '<p class="insightmuted">Združevanje temelji na preverljivem ujemanju; podobni oglasi niso samodejno izbrisani.</p>');
         var emptyCount=sources.filter(function(s){return s.status==='live'&&s.count===0}).length;
         if(emptyCount)insights.push('<p>Uspešno preverjeni viri brez oglasov: '+emptyCount+' (skriti v seznamu).</p>');
         var unavailable=sources.filter(function(s){return s.status!=='live'});
         if(unavailable.length)insights.push('<p><strong>Neosveženi viri:</strong></p><ul>'+unavailable.map(function(s){return '<li>'+safe(s.name)+': '+s.count+' ohranjenih oglasov · '+(s.lastSuccessAt?'zadnji uspešni zajem '+safe(new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(new Date(s.lastSuccessAt))):'brez potrjenega zajema')+' · '+(s.lastAttempts||1)+' poskus(a)</li>'}).join('')+'</ul>');
         var duplicateSources=sources.filter(function(s){return s.likelyDuplicates>0}).sort(function(a,b){return b.likelyDuplicates-a.likelyDuplicates});
         if(duplicateSources.length){
-          var duplicateRecords=duplicateSources.reduce(function(sum,s){return sum+s.likelyDuplicates},0);
-          insights.push('<p><strong>Verjetni dvojniki:</strong> '+duplicateRecords+' izvornih zapisov v '+duplicateSources.length+' virih. Oglasi ostanejo v celotnem izvozu; v tabeli jih lahko združiš ali ločiš.</p><ul>'+duplicateSources.map(function(s){return '<li>'+safe(s.name)+': '+s.likelyDuplicates+'</li>'}).join('')+'</ul>');
+          insights.push('<h3>Prekrivanja po portalih</h3><p>V '+duplicateSources.length+
+            ' virih so označeni verjetni dvojniki. Podrobnosti lahko razpreš po potrebi.</p>'+
+            '<details><summary>Viri z označenimi dvojniki ('+duplicateSources.length+')</summary><ul>'+
+            duplicateSources.map(function(s){return '<li>'+safe(s.name)+': '+showCount(s.likelyDuplicates)+'</li>'}).join('')+
+            '</ul></details>');
         }
         var zrszSource=sources.find(function(s){return s.id==='zrsz'&&s.status==='live'});
         if(zrszSource&&zrszJobs.length)insights.push('<p><strong>ZRSZ:</strong> Neposredne povezave ZRSZ: '+zrszDirect+' / '+zrszJobs.length+
@@ -536,7 +616,7 @@ export const page = String.raw`<!doctype html>
         var a1Source=sources.find(function(s){return s.id==='a1'&&s.status==='live'&&s.a1});
         if(a1Source)insights.push('<p><strong>A1 Slovenija:</strong> '+a1Source.count+' aktualnih razpisov · '+a1Source.a1.foreign+' razpisov tujih družb skupine in '+a1Source.a1.general+' splošnih prijav izločenih.</p>');
         $('sourceInsightsBody').innerHTML=insights.map(function(item){
-          return '<section class="insightcard">'+item+'</section>';
+          return '<section class="insightcard'+(item===insights[0]?' insight-wide':'')+'">'+item+'</section>';
         }).join('');
         $('sourceInsights').hidden=!insights.length;
         var active=sources.filter(function(s){return s.status==='live'}).length;
