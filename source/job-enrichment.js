@@ -170,6 +170,10 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
       // Svež seznam ima prednost pred starimi lokacijami in delodajalci.
       for (const key of ['location', 'locations', 'company']) if (job[key]?.length) delete reused[key];
       Object.assign(job, reused);
+      if (job.descriptionIsPartial && reused.description) {
+        job.descriptionIsPartial = false;
+        job.descriptionOrigin = 'verified-detail-page';
+      }
       if (older.detailsCheckedAt) job.detailsCheckedAt = older.detailsCheckedAt;
       cached++;
       if (now - Date.parse(older.detailsFetchedAt) > 14 * 86400000 && !recentlyChecked) refresh.push(index);
@@ -189,6 +193,10 @@ export async function enrichJobsProgressively(jobs, previousJobs, options) {
       const details = parseDetails(raw, job, now);
       if (!details) return false;
       Object.assign(job, details, { detailsFetchedAt: new Date(now).toISOString() });
+      if (job.descriptionIsPartial && details.description) {
+        job.descriptionIsPartial = false;
+        job.descriptionOrigin = 'verified-detail-page';
+      }
       return true;
     }));
     attempted += slice.length;
