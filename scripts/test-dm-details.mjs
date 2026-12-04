@@ -14,9 +14,10 @@ const post={'@context':'https://schema.org','@type':'JobPosting',title,
  employmentType:'FULL_TIME',validThrough:'2026-12-20T22:59:59Z',jobLocation:{address:{addressLocality:'Ljubljana',addressCountry:'SI'}}};
 const html='<h1>'+title+'</h1><script id="__NUXT_DATA__">'+JSON.stringify(refs)+'</script>'+
  '<script type="application/ld+json">'+JSON.stringify(post)+'</script>'+
+ '<div class="job-detail-description">'+
  '<div class="job-detail-description-content tasks font-copy-medium"><ul><li>Svetovanje kupcem.</li></ul></div>'+
  '<div class="job-detail-description-content profile font-copy-medium"><p>Poznavanje prodaje.</p></div>'+
- '<div class="job-detail-description-content benefits font-copy-medium"><p>Stabilno delovno okolje.</p></div>';
+ '<div class="job-detail-description-content benefits font-copy-medium"><p>Stabilno delovno okolje.</p></div></div>';
 const job={source:'dm Slovenija',id:'dm:'+id,title,url,location:'Ljubljana',deadline:'2026-12-20'};
 const d=parseDmDetails(html,job,Date.parse('2026-12-04'));
 assert.match(d.description,/Prodaja in svetovanje/);
