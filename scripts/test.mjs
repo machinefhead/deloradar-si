@@ -17,7 +17,7 @@ assert.match(watchdogWorkflow, /gh workflow run pages\.yml --ref main -f mode=wa
 assert.match(pagesWorkflow, /inputs\.mode == 'watchdog' && steps\.freshness\.outputs\.skip_full != 'true'/,
   'Nadzorni zagon ponovno preveri svežino pred celotnim zajemom');
 
-assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '150'/, 'Dopolnjevanje MojeDelo naj obdeluje do 150 podrobnosti na 12h');
+assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '200'/, 'Dopolnjevanje MojeDelo naj obdeluje do 200 podrobnosti na 12h');
 assert.match(pagesWorkflow, /if: steps\.full_capture\.outcome == 'success'\s*\n\s*run: node scripts\/audit-snapshot\.mjs dist\/jobs\.json --review/, 'Popolnost vseh polj se preveri po vsakem celotnem zajemu brez novih HTTP zahtev');
 assert.match(pagesWorkflow, /DETAIL_OPTIUS_LIMIT: '12'/, 'Optius podrobnosti morajo biti omejene na 12 na 12-urni zajem');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
