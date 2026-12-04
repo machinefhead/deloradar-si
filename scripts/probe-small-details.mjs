@@ -51,6 +51,21 @@ for(const target of targets){
    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').slice(0,240);
   console.log('SMALL STRUCTURE',JSON.stringify({name:target.name,label,pos,tags,context}));
  }
+ 
+ if(target.name==='Nove zaposlitve'){
+  const sections=[...new Set([...html.matchAll(/block-field-([a-z0-9_-]+)/gi)].map(m=>m[1]))].slice(0,20);
+  console.log('SMALL FIELDS',JSON.stringify({name:target.name,sections}));
+ }
+ if(target.name==='Atama'){
+  const table=html.match(/<div\b[^>]*class=["']pos_zaposlitev["'][^>]*>([\s\S]*?)<\/table>/i)?.[1]||'';
+  const rows=[...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].slice(0,18).map(m=>{
+   const cells=[...m[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>clean(x[1])
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').slice(0,170));
+   return {cellCount:cells.length,items:cells};
+  });
+  console.log('SMALL FIELDS',JSON.stringify({name:target.name,tableChars:table.length,rows}));
+ }
   const labels=['Opis dela','Opis delovnega mesta','Opis zaposlitve','Naloge','Zahteve','Lokacija',
   'Kraj dela','Podjetje','Prijave do','O delovnem mestu','Opis nalog','Dejavnost','Plačilo'];
  const markers=labels.filter(label=>html.toLocaleLowerCase('sl').includes(label.toLocaleLowerCase('sl')));
