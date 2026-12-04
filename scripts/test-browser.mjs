@@ -55,7 +55,8 @@ try {
     const fullCaptureLabel = fullCapture ? new Intl.DateTimeFormat('sl-SI', {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Ljubljana',
     }).format(new Date(fullCapture)) : '—';
-    assert.equal(await page.locator('#updated').innerText(), 'Zadnji celotni zajem: ' + fullCaptureLabel + (snapshot.captureSummary?.failed ? ' (' + snapshot.captureSummary.successful + '/' + snapshot.captureSummary.total + ')' : ''),
+    const fullSummary = snapshot.captureMode === 'incremental' ? snapshot.lastFullCaptureSummary : snapshot.captureSummary;
+    assert.equal(await page.locator('#updated').innerText(), 'Zadnji celotni zajem: ' + fullCaptureLabel + (fullSummary?.failed ? ' (' + fullSummary.successful + '/' + fullSummary.total + ')' : ''),
       'Ciljni zajemi ne smejo spremeniti datuma zadnjega celotnega zajema v glavi');
     const headerLayout = await page.evaluate(() => ({
       // Produkcijska stran zamenja gumb z varno povezavo na GitHub Actions.
@@ -101,7 +102,22 @@ try {
     assert.equal(await page.locator('#notice .notice').count(), 0,
       'Stalen opozorilni pas ne sme ponavljati težav posameznih virov');
     await page.locator('#sourceInsights > summary').click();
-    assert.match(await page.locator('#sourceInsightsBody').innerText(), /ZRSZ|LinkedIn|Verjetni dvojniki/,
+    assert.match(await page.locator('#sourceInsightsBody').innerText(), /Posnetek in čas zajema/,
+      'Razdelek mora jasno ločiti čas posnetka in celotnega zajema');
+    assert.match(await page.locator('#sourceInsightsBody').innerText(), /Popolnost objavljenih podatkov/,
+      'Razdelek mora prikazovati popolnost oglasov');
+    assert.match(await page.locator('#sourceInsightsBody').innerText(), /Dvojniki med viri/,
+      'Razdelek mora prikazati skupine označenih dvojnikov');
+    assert.equal(await page.locator('#reloadSnapshot').isVisible(), true,
+      'Na voljo mora biti ročno branje najnovejšega objavljenega posnetka');
+    if(viewport.width>770){
+      await page.locator('#reloadSnapshot').click();
+      await page.locator('#reloadSnapshot').isEnabled();
+      assert.equal(await page.locator('#sourceInsights').evaluate(e=>e.open),true,
+        'Osvežitev podatkov ne sme zapreti pregleda statistik');
+      assert.equal(await page.locator('#sourceInsightsBody').innerText().then(x=>x.includes('Posnetek in čas zajema')),true);
+    }
+    assert.match(await page.locator('#sourceInsightsBody').innerText(), /ZRSZ|LinkedIn|Verjetni dvojniki|Dvojniki med viri/,
       'Razširljive tehnične podrobnosti zajema morajo ostati dostopne');
     await page.locator('#sourceInsights > summary').click();
     assert.equal(await page.locator('#sourcesToggle .combo-chevron').evaluate(element => getComputedStyle(element).transform === 'none'), false,
