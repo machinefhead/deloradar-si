@@ -483,15 +483,30 @@ export const page = String.raw`<!doctype html>
         $('refresh').replaceWith(manualLink);
       }
       function localDateTime(date){return new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(date)}
-      function nextPlannedCapture(now){
-        var next=new Date(now.getTime());
-        next.setUTCHours(5,23,0,0);
-        if(next.getTime()<=now.getTime())next.setUTCHours(17,23,0,0);
-        if(next.getTime()<=now.getTime()){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,23,0,0)}
-        return next;
+      function nextPlannedCapture(now,fullCheckedAt){
+        // Osnovna in rezervna termina GitHub Actions (UTC).
+        // Deveturna zaščita pred dvojnikom lahko izpusti osnovni termin,
+        // takrat je naslednji možen termin rezervni, ne izpuščeni.
+        var last=Date.parse(fullCheckedAt||'');
+        if(!Number.isFinite(last)||last>now.getTime())last=NaN;
+        var day=new Date(now.getTime());day.setUTCHours(0,0,0,0);
+        for(var d=0;d<5;d++){
+          var midnight=new Date(day.getTime());midnight.setUTCDate(midnight.getUTCDate()+d);
+          var minutes=Number.isFinite(last)?[5*60+23,5*60+47,17*60+23,17*60+47]:[5*60+23,17*60+23];
+          for(var candidateMin of minutes){
+            var candidate=new Date(midnight.getTime()+candidateMin*60000);
+            if(candidate.getTime()>now.getTime()&&
+              (!Number.isFinite(last)||candidate.getTime()-last>=9*3600000))return candidate;
+          }
+        }
+        // Varovalka: tudi pri nepričakovani prihodnji uri ne trdimo,
+        // da je neuspešen oz. neznan termin potrjen zajem.
+        return new Date(now.getTime()+12*3600000);
       }
       function updateNextCapture(){
-        $('nextUpdate').textContent=offline?'Naslednji zajem: samo z novim lokalnim paketom':'Naslednji celotni zajem: '+localDateTime(nextPlannedCapture(new Date()));
+        var fullAt=captureMode==='incremental'?lastFullCheckedAt:checkedAt;
+        $('nextUpdate').textContent=offline?'Naslednji zajem: samo z novim lokalnim paketom':
+          'Naslednji celotni zajem (predviden): '+localDateTime(nextPlannedCapture(new Date(),fullAt));
       }
       updateNextCapture();
       if(!offline)setInterval(updateNextCapture,60000);
@@ -868,7 +883,7 @@ export const page = String.raw`<!doctype html>
         if(offline){$('refresh').disabled=true;$('refresh').textContent='↻   Nalagam posnetek …'}
         $('progress').style.display='block';
         (offline?Promise.resolve(window.__DELORADAR_OFFLINE_DATA__):fetch((window.__DELORADAR_DATA_URL__||'./jobs.json'),{cache:'no-cache',headers:{accept:'application/json'}}).then(function(r){if(!r.ok)throw Error('Strežnik ni dosegljiv');return r.json()})).then(function(data){
-          jobs=(data.jobs||[]).map(function(j){var link=resolvedLink(j);return link===j.url?j:Object.assign({},j,{url:link})});sources=data.sources||[];planned=(data.planned||[]).filter(function(s){return s.name!=='Careerjet'});checkedAt=data.checkedAt||'';captureMode=data.captureMode||'full';lastFullCheckedAt=data.lastFullCheckedAt||'';captureSummary=data.captureSummary||null;lastFullCaptureSummary=data.lastFullCaptureSummary||null;lastUpdatedSources=Array.isArray(data.lastUpdatedSources)?data.lastUpdatedSources:[];
+          jobs=(data.jobs||[]).map(function(j){var link=resolvedLink(j);return link===j.url?j:Object.assign({},j,{url:link})});sources=data.sources||[];planned=(data.planned||[]).filter(function(s){return s.name!=='Careerjet'});checkedAt=data.checkedAt||'';captureMode=data.captureMode||'full';lastFullCheckedAt=data.lastFullCheckedAt||'';captureSummary=data.captureSummary||null;lastFullCaptureSummary=data.lastFullCaptureSummary||null;lastUpdatedSources=Array.isArray(data.lastUpdatedSources)?data.lastUpdatedSources:[];updateNextCapture();
           indexDuplicateGroups();updateStats();
           configureMulti('sourceFilter',sources.map(function(s){return s.name}),'Vsi portali');
           configureMulti('city',Array.from(new Set(jobs.map(function(j){return j.location}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'sl')}),'Vsi kraji');
