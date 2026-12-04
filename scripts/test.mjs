@@ -8,6 +8,11 @@ for (const file of ['../source/zrsz.js', '../source/zrsz-links.js', './probe-pub
 }
 // Prepreči dvojni zajem, če commit vsebuje oznaki za različna načina.
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+assert.match(pagesWorkflow, /DETAIL_REKRUTER_LIMIT: '20'/,
+  'Rekruter lahko na 12h zajem preveri do 20 novih uradnih podrobnosti');
+assert.match(pagesWorkflow, /DETAIL_MERCATOR_LIMIT: '20'/,
+  'Mercator lahko na 12h zajem preveri do 20 novih uradnih podrobnosti');
+
 const watchdogWorkflow = readFileSync(new URL('../.github/workflows/capture-watchdog.yml', import.meta.url), 'utf8');
 assert.match(watchdogWorkflow, /cron: '13 0,3,6,9,12,15,18,21 \* \* \*'/,
   'Neodvisni 3-urni nadzor preveri zastoje rednega urnika');
