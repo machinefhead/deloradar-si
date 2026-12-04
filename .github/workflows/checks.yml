@@ -99,5 +99,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:eures-fields]')
         run: node scripts/probe-eures-fields.mjs
 
+      - name: Preveri javno vsebino enega Optius RSS (brez podstrani)
+        if: contains(github.event.pull_request.title, '[probe:optius-rss]')
+        run: node scripts/probe-optius-rss.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
