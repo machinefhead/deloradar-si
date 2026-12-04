@@ -99,5 +99,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:eures-fields]')
         run: node scripts/probe-eures-fields.mjs
 
+      - name: Oglej si največ dve javni strani Zaposlitev.info
+        if: contains(github.event.pull_request.title, '[probe:zaposlitev]')
+        run: node scripts/probe-zaposlitev-pages.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
