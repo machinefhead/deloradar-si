@@ -223,10 +223,13 @@ export async function getNovaPriloznost() {
   if(Number.isFinite(due)&&due<now)return null;
   const details=jobPostingDetails(posting);
   const ownDescription=safeDmText(details.description||nodes[info.description]||'');
+  // Omeji podrazdelke na en vsebinski blok delovnega mesta:
+  // razredi "profile" ali "benefits" se lahko pojavijo tudi v navigaciji.
+  const contentRoot=contentOfClassDiv(html,'job-detail-description');
   const sections={
-    responsibilities:safeDmText(contentOfClassDiv(html,'tasks')),
-    requirements:safeDmText(contentOfClassDiv(html,'profile')),
-    benefits:safeDmText(contentOfClassDiv(html,'benefits')),
+    responsibilities:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'tasks')):'',
+    requirements:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'profile')):'',
+    benefits:contentRoot?safeDmText(contentOfClassDiv(contentRoot,'benefits')):'',
   };
   if(ownDescription.length<60 && !Object.values(sections).some(x=>x.length>=60))return null;
   details.description=ownDescription||Object.values(sections).filter(Boolean).join('\n\n').slice(0,20000);
