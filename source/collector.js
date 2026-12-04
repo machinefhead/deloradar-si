@@ -167,10 +167,18 @@ export function parseOptiusFeed(feed) {
     const title = xml(block, 'title');
     if (!url.startsWith('https://www.optius.com/') || !title) continue;
     const parsed = Date.parse(xml(block, 'pubDate'));
+    const summary = xml(block, 'description')
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '')
+      .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g, '').trim();
     jobs.push({ id: 'optius:' + url, source: 'Optius', title, company: xml(block, 'employer'),
       location: '', date: Number.isFinite(parsed) ? new Date(parsed).toISOString() : '',
       deadline: xml(block, 'validTill'), url,
-      ...(xml(block, 'description') ? { summary: xml(block, 'description') } : {}) });
+      ...(summary ? { summary } : {}),
+      // Uradni RSS vsebuje izvirno besedilo 114–889 znakov na oglas.
+      // To NI potrjen celoten opis podstrani; ohranimo izvor in oznako delnosti.
+      ...(summary.length >= 100 ? {
+        description: summary, descriptionIsPartial: true, descriptionOrigin: 'Optius RSS',
+      } : {}) });
   }
   return jobs;
 }
