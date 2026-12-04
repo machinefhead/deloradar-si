@@ -119,7 +119,7 @@ jobs:
           DETAIL_WHC_LIMIT: '24'
           LINKEDIN_DM_SCAN_LIMIT: '480'
           NOVARTIS_MAX_DETAILS: '16'
-          MJOB_NEW_LIMIT: '36'
+          MJOB_NEW_LIMIT: '48'
         run: npm run build
       - name: Revizija števila oglasov in popolnosti polj po vsakem celotnem zajemu
         if: steps.full_capture.outcome == 'success'
