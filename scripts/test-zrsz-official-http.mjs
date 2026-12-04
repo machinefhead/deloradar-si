@@ -130,8 +130,8 @@ const rateLimited = await verifyZrszFreshLinks([
   async detail(idp) { limitedCalls.push(idp); throw Error('ZRSZ HTTP 429'); },
 } });
 assert.ok(rateLimited.stats.stoppedForErrors);
-assert.ok(limitedCalls.length <= 3,
-  'Ob omejitvi API ni dovoljen nov zahtevek po začetnih treh delavcih');
+assert.ok(limitedCalls.length <= 2,
+  'Ob omejitvi API ni dovoljen nov zahtevek po začetnih dveh delavcih');
 const ambiguousIncomplete = await verifyZrszAmbiguousLinks(unresolved, {
   listings: ambiguousListings, maxNewDetails: 1, delayMs: 0,
   client: { async detail(idp) { return { idDelovnoMesto: idp }; } },
@@ -174,3 +174,26 @@ const ignored = await verifyZrszFreshLinks(ignoredStates.map(status => ({ ...new
   client: { async detail() { throw Error('Neveljavno stanje ne sme sprožiti HTTP zahteve'); } },
 });
 assert.equal(ignored.stats.attempted, 0);
+
+
+// Dovoljeno je povečati število v 12h zajemu, ne pa istočasno
+// obremenjevati portala z več kot dvema podrobnima zahtevkoma.
+let simultaneous = 0, highestSimultaneous = 0;
+const longCandidates = Array.from({length:6},(_,i)=>({
+ ...newCandidate, id:'zrsz:RJ'+String(94020+i),
+ reference:'RJ'+String(94020+i), zrszIdCandidate:String(3509600+i),
+}));
+const concurrencyTest=await verifyZrszFreshLinks(longCandidates,{
+ previous:[],maxNewDetails:6,delayMs:0,client:{async detail(idp){
+  simultaneous++;
+  highestSimultaneous=Math.max(highestSimultaneous,simultaneous);
+  await Promise.resolve();
+  simultaneous--;
+  return {idDelovnoMesto:idp,registerskaStevilka:
+    'RJ'+String(94020+Number(idp)-3509600)};
+ }},
+});
+assert.equal(concurrencyTest.stats.attempted,6);
+assert.equal(concurrencyTest.stats.verified,6);
+assert.ok(highestSimultaneous<=2,'ZRSZ dovoljuje največ 2 sočasna preverjanja ID-jev');
+assert.equal(new Set(concurrencyTest.jobs.map(j=>j.url)).size,6);
