@@ -43,13 +43,24 @@ try {
       'Dosegljivost mora biti vidna neposredno ob puščici znotraj panela');
     assert.equal((await page.locator('.sourcespanel .sectionlabel').innerText()).toLocaleLowerCase('sl'), 'stanje povezav',
       'Uokvirjeno stanje povezav mora ohraniti prejšnji naslov');
-    const expectedNext = await page.evaluate(() => {
-      const now = new Date(), next = new Date(now);
-      next.setUTCHours(5,23,0,0);
-      if(next<=now)next.setUTCHours(17,23,0,0);
-      if(next<=now){next.setUTCDate(next.getUTCDate()+1);next.setUTCHours(5,23,0,0)}
-      return 'Naslednji celotni zajem: ' + new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(next);
-    });
+    const expectedNext = await page.evaluate(fullAt => {
+      const now=new Date(), min=Date.parse(fullAt||'');
+      const valid=Number.isFinite(min)&&min<=now.getTime();
+      const midnight=new Date(now.getTime());midnight.setUTCHours(0,0,0,0);
+      let next;
+      for(let d=0;d<5&&!next;d++){
+        const day=new Date(midnight.getTime());day.setUTCDate(day.getUTCDate()+d);
+        const minutes=valid?[323,347,1043,1067]:[323,1043];
+        for(const minute of minutes){
+          const candidate=new Date(day.getTime()+minute*60000);
+          if(candidate>now&&(!valid||candidate.getTime()-min>=9*3600000)){
+            next=candidate;break;
+          }
+        }
+      }
+      return 'Naslednji celotni zajem (predviden): ' +
+        new Intl.DateTimeFormat('sl-SI',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Ljubljana'}).format(next);
+    },snapshot.captureMode==='incremental'?snapshot.lastFullCheckedAt:snapshot.checkedAt);
     assert.equal(await page.locator('#nextUpdate').innerText(), expectedNext, 'Pravilni predvideni naslednji 12-urni zajem');
     const fullCapture = snapshot.captureMode === 'incremental' ? snapshot.lastFullCheckedAt : snapshot.checkedAt;
     const fullCaptureLabel = fullCapture ? new Intl.DateTimeFormat('sl-SI', {
