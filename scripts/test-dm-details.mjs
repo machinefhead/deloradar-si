@@ -9,7 +9,7 @@ const record={jobId:ref(id),jobInviteUrl:ref(url),description:ref('<p>Opravljanj
   datePosted:ref('2026-12-01T10:00:00Z')};
 ref(record);
 const post={'@context':'https://schema.org','@type':'JobPosting',title,
- description:'<p>Prodaja in svetovanje kupcem v trgovini. Kontakt: oseba@example.com.</p>',
+ description:'<p>Prodaja in svetovanje kupcem v trgovini ter skrb za urejenost prodajnih polic, pravilno označevanje izdelkov in zagotavljanje kakovostne uporabniške izkušnje. Kontakt: oseba@example.com.</p>',
  identifier:{'@type':'PropertyValue',value:id},datePosted:'2026-12-01T10:00:00Z',
  employmentType:'FULL_TIME',validThrough:'2026-12-20T22:59:59Z',jobLocation:{address:{addressLocality:'Ljubljana',addressCountry:'SI'}}};
 const html='<h1>'+title+'</h1><script id="__NUXT_DATA__">'+JSON.stringify(refs)+'</script>'+
