@@ -986,7 +986,7 @@ assert.match(govRich.description,/Vodenje investicij/);
 assert.match(govRich.description,/Ustrezna tehnična izobrazba/);
 assert.match(govRich.description,/Urejeno delovno okolje/);
 assert.match(govRich.responsibilities,/Vodenje investicij/);
-assert.match(govRich.requirements,/javnih naročili/);
+assert.match(govRich.requirements,/javnimi naročili/);
 assert.match(govRich.benefits,/izobraževanja/);
 for (const phrase of ['kontakt@example.com','031 111 222','Prijavite se prek portala','Drugi splošni pogoji']) {
   assert.ok(!JSON.stringify(govRich).includes(phrase),'GOV.SI ne shranjuj osebnih kontaktov ali prijavnih postopkov');
