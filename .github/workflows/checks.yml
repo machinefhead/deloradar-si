@@ -99,5 +99,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:eures-fields]')
         run: node scripts/probe-eures-fields.mjs
 
+      - name: Preveri prava opisa Nove zaposlitve in Atama (2 javna URL-ja)
+        if: contains(github.event.pull_request.title, '[probe:actual-details]')
+        run: node scripts/probe-atama-nove-parser.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
