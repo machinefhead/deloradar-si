@@ -10,7 +10,8 @@ if(!Array.isArray(snap.jobs)||snap.jobs.length<5000)throw Error('Posnetek ni vel
 const targets=[
  {name:'Nove zaposlitve',host:'novezaposlitve.si'},
  {name:'Atama',host:'atama.si'},
- {name:'Agado',host:'www.agado.si'},
+ // Agado je ob prvem poskusu prekoračil časovno omejitev; ne ponavljamo.
+
 ];
 const clean=s=>String(s||'').replace(/<script\b[\s\S]*?<\/script>/gi,'').replace(/<[^>]*>/g,' ')
  .replace(/&[a-z]+;/gi,' ').replace(/\s+/g,' ').trim();
@@ -38,7 +39,19 @@ for(const target of targets){
  }
  const contentClasses=[...new Set([...html.matchAll(/<(?:article|section|div)\b[^>]*class=["']([^"']{3,110})["'][^>]*>/gi)]
   .map(m=>m[1]).filter(x=>/job|detail|description|entry|content|offer|listing|vacancy|single|opis/i.test(x)))].slice(0,28);
- const labels=['Opis dela','Opis delovnega mesta','Opis zaposlitve','Naloge','Zahteve','Lokacija',
+ const markerRegions=target.name==='Nove zaposlitve'?['block-field-job_description','wp-editor-content','listing-tabs']:
+  ['Naloge','Kraj dela','Podjetje','Delo obsega','Pričakujemo'];
+ for(const label of markerRegions){
+  const pos=html.toLocaleLowerCase('sl').indexOf(label.toLocaleLowerCase('sl'));
+  if(pos<0)continue;
+  const region=html.slice(Math.max(0,pos-220),pos+1100);
+  const tags=[...region.matchAll(/<\/?(div|p|ul|li|span|b|strong|table|tr|td|h[1-6])\b[^>]*>/gi)].slice(0,20)
+   .map(m=>({tag:m[1],cl:m[0].match(/class=["']([^"']{1,100})["']/i)?.[1]||''}));
+  const context=clean(region).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'')
+   .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g,'').slice(0,240);
+  console.log('SMALL STRUCTURE',JSON.stringify({name:target.name,label,pos,tags,context}));
+ }
+  const labels=['Opis dela','Opis delovnega mesta','Opis zaposlitve','Naloge','Zahteve','Lokacija',
   'Kraj dela','Podjetje','Prijave do','O delovnem mestu','Opis nalog','Dejavnost','Plačilo'];
  const markers=labels.filter(label=>html.toLocaleLowerCase('sl').includes(label.toLocaleLowerCase('sl')));
  console.log('SMALL DETAIL',JSON.stringify({name:target.name,status:200,htmlChars:html.length,titleMatch:normalize(h1)===normalize(entry.title),
