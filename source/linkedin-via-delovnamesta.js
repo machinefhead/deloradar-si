@@ -163,10 +163,10 @@ export async function getLinkedinViaDelovnaMesta({ previous = [], previousState 
   if (errors && (successful === 0 || errors > Math.max(10, Math.floor(pending.length * 0.15)))) {
     throw Error(`DelovnaMesta.si: preveč neuspelih HTTP zahtevkov (${errors}/${pending.length})`);
   }
-  // Največ 6 dodatnih podrobnosti na zajem in samo v preostanku
+  // Največ 12 dodatnih podrobnosti na zajem in samo v preostanku
   // obstoječe HTTP kvote. Nespremenjene strani preverimo le enkrat.
   const freshRequests = new Set(pending.map(item => item.url));
-  const repairBudget = Math.min(6, Math.max(0, maxScan - pending.length));
+  const repairBudget = Math.min(12, Math.max(0, maxScan - pending.length));
   const repairQueue = [...legacyMissingLocation].filter(url =>
     byUrl.has(url) && !freshRequests.has(url) &&
     !Object.hasOwn(locationRechecked, url)).slice(0, repairBudget);
