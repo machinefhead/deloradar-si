@@ -1,5 +1,6 @@
 // Ciljni zajem: ohrani vse tuje vire in njihove statistike iz javnega posnetka.
 import { markLikelyDuplicates } from './duplicates.js';
+import { auditSourceOverlap } from './resilient-capture.js';
 import { MJOB_SOURCE, MJOB_URL } from './mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from './krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from './telekom.js';
@@ -35,12 +36,34 @@ function mergeSourceSnapshot(baseline, result, target, now) {
   for (const job of jobs) if (job.duplicateGroup) {
     duplicates.set(job.source, (duplicates.get(job.source) || 0) + 1);
   }
-  const newSource = { id: target.id, name: target.name, url: target.url,
+  const olderSource = baseline.sources.find(source => source.id === target.id);
+  const oldStats = olderSource?.captureStats || {};
+  const counter = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const newSource = { ...olderSource,
+    id: target.id, name: target.name, url: target.url,
     status: 'live', count: result.jobs.length, likelyDuplicates: duplicates.get(target.name) || 0,
-    [target.id]: result.progress, lastCheckedAt: now };
-  const sources = baseline.sources.some(s => s.id === target.id)
-    ? baseline.sources.map(s => s.id === target.id ? newSource : { ...s, likelyDuplicates: duplicates.get(s.name) || 0 })
-    : [...baseline.sources.map(s => ({ ...s, likelyDuplicates: duplicates.get(s.name) || 0 })), newSource];
+    [target.id]: result.progress, lastAttemptAt: now, lastSuccessAt: now, lastCheckedAt: now,
+    lastAttempts: 1, failureKind: null,
+    captureStats: {
+      runs: counter(oldStats.runs) + 1,
+      successes: counter(oldStats.successes) + 1,
+      failures: counter(oldStats.failures),
+      retries: counter(oldStats.retries),
+      consecutiveFailures: 0,
+      consecutiveEmpty: 0,
+    },
+  };
+  const sources = baseline.sources.some(source => source.id === target.id)
+    ? baseline.sources.map(source => source.id === target.id
+      ? newSource : { ...source, likelyDuplicates: duplicates.get(source.name) || 0 })
+    : [...baseline.sources.map(source => ({ ...source, likelyDuplicates: duplicates.get(source.name) || 0 })), newSource];
+  // Dvojniki in medportalska prekrivanja se spremenijo tudi pri drugih virih.
+  // Vselej jih ponovno izračunamo iz dejansko objavljenih oglasov.
+  const overlap = auditSourceOverlap(jobs, sources);
+  for (let i = 0; i < sources.length; i++) {
+    sources[i].overlap = overlap[i].overlap;
+    sources[i].notProvenDuplicate = overlap[i].notProvenDuplicate;
+  }
   // Drugi metapodatki, preverjeni URL-ji, statusi in števci ostanejo enaki.
   for (const old of baseline.sources.filter(s => s.id !== target.id)) {
     const next = sources.find(s => s.id === old.id);
@@ -53,7 +76,17 @@ function mergeSourceSnapshot(baseline, result, target, now) {
       'Zaposlitev.net', 'Iskra', target.name, ...target.plannedNames].includes(p.name)),
     discovery: result.state ? { ...baseline.discovery, [target.id]: result.state } : baseline.discovery,
     lastFullCheckedAt: baseline.lastFullCheckedAt || baseline.checkedAt,
-    captureMode: 'incremental', lastUpdatedSources: [target.id], checkedAt: now };
+    captureMode: 'incremental', lastUpdatedSources: [target.id], checkedAt: now,
+    // Predhodni povzetek celotnega zajema se ne sme predstavljati kot
+    // rezultat sveže ciljne posodobitve. Ohranimo ga z ločenim imenom.
+    lastFullCaptureSummary: baseline.captureMode === 'incremental'
+      ? baseline.lastFullCaptureSummary
+      : baseline.captureSummary,
+    captureSummary: {
+      total: 1, successful: 1, failed: 0, retried: 0, recovered: 0,
+      freshJobs: result.jobs.length, retainedJobs: existing.length,
+    },
+  };
 }
 
 export function mergeMjobSnapshot(baseline, result, now = new Date().toISOString()) {

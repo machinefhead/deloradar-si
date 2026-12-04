@@ -258,6 +258,30 @@ const sourceContext = {
 runInNewContext(extract('function sourceRender(', 'function matchesJob('), sourceContext);
 sourceContext.sourceRender();
 assert.equal(sourceElements.get('sourceSummary').textContent, '3 virov dosegljivih');
+
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Posnetek in čas zajema/,
+  'Spodnje podrobnosti morajo vedno prikazati čas in vrsto posnetka');
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Popolnost objavljenih podatkov/,
+  'Pregled mora pokazati zapolnjenost pomembnih polj');
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Dvojniki med viri/,
+  'Pregled mora pokazati število dejansko označenih skupin');
+sourceContext.captureMode='incremental';
+sourceContext.checkedAt='2026-12-04T20:45:00Z';
+sourceContext.lastFullCheckedAt='2026-12-03T08:30:00Z';
+sourceContext.captureSummary={total:1,successful:1,failed:0,freshJobs:25,retainedJobs:2};
+sourceContext.lastFullCaptureSummary={total:3,successful:2,failed:1,retainedJobs:1};
+sourceContext.lastUpdatedSources=['eures'];
+sourceContext.sourceRender();
+const targetedInsights=sourceElements.get('sourceInsightsBody').innerHTML;
+assert.match(targetedInsights,/Ciljni zajem: EURES/,
+  'Ciljna posodobitev mora izrecno navesti osvežen vir');
+assert.match(targetedInsights,/25 na novo osveženih oglasov/,
+  'Ciljni povzetek ne sme biti prikazan kot stari celotni zajem');
+assert.match(targetedInsights,/Zadnji celotni zajem po virih:[\s\S]*2 \/ 3 uspešnih/,
+  'Celotni zajem mora ohraniti svoj ločen povzetek');
+assert.match(targetedInsights,/4\. 12\. 2026|4\. dec\. 2026|4\. december 2026|4\.12\.2026/,
+  'Prikazati je treba datum dejansko posodobljenega posnetka');
+
 assert.match(sourceElements.get('sourceStatus').innerHTML, /ZRSZ \/ PoiščiDelo/);
 assert.match(sourceElements.get('sourceStatus').innerHTML, /<div class="sourceshead"><span>Vir<\/span><span>Oglasi<\/span>/, 'Seznam virov ima enotno desno kolono za število oglasov');
 assert.match(sourceElements.get('sourceStatus').innerHTML, /title="4152 oglasov">4\.?152<\/span>/, 'Kartica kaže samo desno poravnano število oglasov');
