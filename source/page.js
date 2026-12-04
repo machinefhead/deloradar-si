@@ -492,7 +492,8 @@ export const page = String.raw`<!doctype html>
         var day=new Date(now.getTime());day.setUTCHours(0,0,0,0);
         for(var d=0;d<5;d++){
           var midnight=new Date(day.getTime());midnight.setUTCDate(midnight.getUTCDate()+d);
-          for(var candidateMin of [5*60+23,5*60+47,17*60+23,17*60+47]){
+          var minutes=Number.isFinite(last)?[5*60+23,5*60+47,17*60+23,17*60+47]:[5*60+23,17*60+23];
+          for(var candidateMin of minutes){
             var candidate=new Date(midnight.getTime()+candidateMin*60000);
             if(candidate.getTime()>now.getTime()&&
               (!Number.isFinite(last)||candidate.getTime()-last>=9*3600000))return candidate;
