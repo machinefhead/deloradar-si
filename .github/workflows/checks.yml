@@ -99,5 +99,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:eures-fields]')
         run: node scripts/probe-eures-fields.mjs
 
+      - name: Omejena diagnostika treh manjših virov s slabšo popolnostjo
+        if: contains(github.event.pull_request.title, '[probe:small-details]')
+        run: node scripts/probe-small-details.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
