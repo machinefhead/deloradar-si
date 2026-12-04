@@ -124,3 +124,13 @@ assert.equal(prodQuota.todo.length, 36);
 assert.equal(prodQuota.latest, 27);
 assert.equal(prodQuota.backlog, 9);
 assert.equal(new Set(prodQuota.todo).size, 36);
+
+
+// Produkcijska omejitev 48 ostaja pod trdo mejo 50, upošteva najnovejše
+// in starejše neobdelane ID-je brez podvajanja HTTP zahtev.
+const expandedMjobPlan = planMjobDetails(
+  Array.from({length:200},(_,i)=>String(399999-i)),{},48,currentTime);
+assert.equal(expandedMjobPlan.todo.length,48);
+assert.equal(expandedMjobPlan.latest,36);
+assert.equal(expandedMjobPlan.backlog,12);
+assert.equal(new Set(expandedMjobPlan.todo).size,48);
