@@ -2,6 +2,14 @@
 
 Osebni pregled slovenskih zaposlitvenih oglasov: [odpri DeloRadar na GitHub Pages](https://machinefhead.github.io/deloradar-si/). Podatki se posodobijo po uspešnem zajemu in objavi v GitHub Actions; sam obisk strani ne sproži novih poizvedb na zaposlitvene portale.
 
+## Obratovanje in urnik (4. december 2026)
+
+- Osrednji namen: čim več aktualnih slovenskih razpisov z vsemi izvirno objavljenimi podatki na 12 ur; manjkajočih vrednosti ne ugibamo.
+- Glavni časovni sprožilec v `.github/workflows/pages.yml` je 05:23 in 17:23 UTC, rezervni 05:47 in 17:47 UTC. GitHub Actions `schedule` lahko zamuja ali izpusti posamezne dogodke; zgolj vpis `cron` ni zagotovilo izvedbe.
+- Varovalka prebere čas zadnjega **celotnega** zajema v javnem `jobs.json` in prepreči ponovitev, če je bil izveden pred manj kot devetimi urami. Ne štejejo samo objave videza in ciljni uvozi.
+- Pregled dne 4. 12. 2026 je potrdil celotni samodejni zajem, začet ob 06:09 UTC in objavljen z 11.556 oglasi; dogodek ob 14:06 UTC je zaradi varovalke preskočil podvojeni zajem. Zadnji starejši evidentirani urniški dogodek je iz 30. 11. 2026. **Vzrok za manjkajoče dogodke vmes ni potrjen.**
+- Ročni celotni zajem se sproži le na izrecno uporabnikovo zahtevo; na glavnem `push` ga izbere oznaka `[capture:full]` v sporočilu commita ali ročni `workflow_dispatch` z `mode=full`. Po vsakem celotnem zajemu se izvede samodejna revizija popolnosti pred objavo.
+
 ## Zadnje preverjeno stanje (26. november 2026)
 
 - **Razširitev 12 velikih virov, strogi lokalni zajem 26. novembra 2026 ob 22:22 UTC:** **11.689 oglasov iz 68/68 dosegljivih virov**. Trenkwalderjev javni iskalni JSON zdaj vrne **110** celotnih oglasov namesto prvih 30; priključenih je še **11 novih delodajalcev**: Novartis (39), RCS (26), n8n (20), Palfinger (19), Akrapovič (16), Unior (15), Minor Hotels (12), Ruby Labs (12), Arriva (11), HRM rešitve (11) in Sandoz (10). V primerjavi s prejšnjimi 11.418 zapisi je **271 dodatnih**. Pri vseh 301 razpisih tega paketa so preverjeni poln opis, slovenska lokacija in izvirni HTTPS URL; ni podvojenih ID-jev ali izrecno tujih lokacij. Zabeleženih je 21 reverzibilnih skupin dvojnikov celotnega posnetka. Za Trenkwalder uporabimo javni iskalnik, za n8n/Ruby Labs uradni Ashby JSON, za druge javni JobPosting in strogo preverjeno izvirno domeno. To je lokalni rezultat pred preverbo v GitHub Actions in objavo.
