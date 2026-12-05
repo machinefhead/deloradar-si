@@ -9,11 +9,21 @@ const bytes=await resp.arrayBuffer();
 if(bytes.byteLength>35000000)throw Error('Agado probe: prevelik posnetek');
 const snap=JSON.parse(new TextDecoder().decode(bytes));
 const jobs=Array.isArray(snap.jobs)?snap.jobs:[];
-const item=jobs.find(j=>j.source==='Agado'&&
+const item=jobs.find(j=>j.id==='agado:253174'&&
+ /^https:\/\/www\.agado\.si\/iskalci\/69\/vsa-prosta-delovna-mesta\/j\d{2,8}\/[a-z0-9-]+\/?$/i.test(j.url||'')) ||
+ jobs.find(j=>j.source==='Agado'&&
  /^https:\/\/www\.agado\.si\/iskalci\/69\/vsa-prosta-delovna-mesta\/j\d{2,8}\/[a-z0-9-]+\/?$/i.test(j.url||''));
 if(!item)throw Error('Agado probe: v posnetku ni potrjene javne povezave');
-const r=await fetch(item.url,{signal:AbortSignal.timeout(18000),redirect:'manual',
- headers:{accept:'text/html','user-agent':'DeloRadar/0.1 (non-commercial job metadata index)'}});
+let r;
+try {
+ r=await fetch(item.url,{signal:AbortSignal.timeout(18000),redirect:'manual',
+  headers:{accept:'text/html','user-agent':'DeloRadar/0.1 (non-commercial job metadata index)'}});
+} catch(error) {
+ // Diagnostika samo evidentira eno neuspešno povezavo, ne poskuša
+ // obvoznih IP-jev, browser avtomatizacije ali ponavljanja 403.
+ console.log('AGADO DETAIL PROBE '+JSON.stringify({networkError:String(error?.cause?.code||error?.message||error).slice(0,100),verified:false}));
+ process.exit(0);
+}
 if(r.status!==200){
  console.log('AGADO DETAIL PROBE',JSON.stringify({status:r.status,redirect:r.headers.has('location')}));
  process.exit(0);
