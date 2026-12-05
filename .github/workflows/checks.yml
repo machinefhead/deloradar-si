@@ -115,5 +115,9 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:iscidelo-parser]')
         run: node scripts/probe-iscidelo-parser.mjs
 
+      - name: Agado – ena javna stran posameznega oglasa
+        if: contains(github.event.pull_request.title, '[probe:agado]')
+        run: node scripts/probe-agado-details.mjs
+
       - name: Preveri podrobnosti oglasov v brskalniku in na telefonu
         run: node scripts/test-browser.mjs
