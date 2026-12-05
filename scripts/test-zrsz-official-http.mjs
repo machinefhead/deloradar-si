@@ -196,4 +196,16 @@ const concurrencyTest=await verifyZrszFreshLinks(longCandidates,{
 assert.equal(concurrencyTest.stats.attempted,6);
 assert.equal(concurrencyTest.stats.verified,6);
 assert.ok(highestSimultaneous<=2,'ZRSZ dovoljuje največ 2 sočasna preverjanja ID-jev');
+// Razširitev pod 250-varnostno mejo naj ohrani enolične ID-je
+// in prednost bližnjih prijavnih rokov (40 dodatnih/alternativnih).
+const largerGroups=new Map(Array.from({length:913},(_,i)=>[
+  String(3500000+i),[{deadline:'2026-12-20'}]
+]));
+const larger=planZrszVerification(largerGroups,120,'2026-12-05');
+assert.equal(larger.queue.length,120);
+assert.equal(larger.regularSelected+larger.urgentSelected,120);
+assert.equal(new Set(larger.queue.map(([id])=>id)).size,120);
+assert.throws(()=>planZrszVerification(largerGroups,251,'2026-12-05'),
+  /neveljaven načrt/);
+
 assert.equal(new Set(concurrencyTest.jobs.map(j=>j.url)).size,6);
