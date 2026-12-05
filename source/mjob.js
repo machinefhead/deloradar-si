@@ -90,7 +90,7 @@ export function parseMjobDetail(html, id) {
 // najstarejše neobdelane ID-je, da ob novih dnevnih oglasih ne obstanejo za vedno.
 export function planMjobDetails(ids, checkedAt, maxDetails, timestamp) {
   if (!Array.isArray(ids) || !checkedAt || typeof checkedAt !== 'object' ||
-      !Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 50 ||
+      !Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 80 ||
       !Number.isFinite(timestamp)) throw Error('Mjob: neveljaven načrt postopnega zajema');
   const unvisited = ids.filter(id => !checkedAt[id]);
   const dueRefresh = ids.filter(id => checkedAt[id] &&
@@ -112,7 +112,7 @@ export function planMjobDetails(ids, checkedAt, maxDetails, timestamp) {
 
 export async function getMjob({ previous = [], previousState = {}, maxDetails = 20,
   now = new Date().toISOString(), minimum = 100, fetchText = publicText, pauseMs = 450 } = {}) {
-  if (!Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 50) throw Error('Mjob: prevelika omejitev novih preverjanj');
+  if (!Number.isInteger(maxDetails) || maxDetails < 0 || maxDetails > 80) throw Error('Mjob: prevelika omejitev novih preverjanj');
   const ids = parseMjobSitemap(await fetchText(SITEMAP), { minimum });
   if (Number.isInteger(previousState.total) && ids.length < previousState.total * 0.7) {
     throw Error('Mjob: javni sitemap je občutno krajši; varnostno obdrži zadnjo objavo');

@@ -71,7 +71,7 @@ await assert.rejects(getMjob({ fetchText: async url => {
   if (url.endsWith('/sitemap.xml')) return sitemap;
   throw Error('HTTP 403');
 }, minimum: 2, maxDetails: 1, pauseMs: 0 }), /403/, 'Zavrnitev dostopa mora ustaviti uvoz');
-await assert.rejects(getMjob({ maxDetails: 51 }), /prevelika/);
+await assert.rejects(getMjob({ maxDetails: 81 }), /prevelika/);
 
 // Preverjanje ne sme trajno stradati starejših ID-jev, ko se vrh sitemapa obnavlja.
 const manyIds = Array.from({ length: 20 }, (_, i) => String(264665 - i));
@@ -112,7 +112,7 @@ assert.ok(regularNext.todo.every(id => !regularQuota.todo.includes(id)),
   'Naslednji 12-urni zajem ne sme ponovno zahtevati svežih podrobnosti');
 
 
-assert.throws(() => planMjobDetails(manyIds, {}, 51, currentTime), /neveljaven načrt/);
+assert.throws(() => planMjobDetails(manyIds, {}, 81, currentTime), /neveljaven načrt/);
 
 console.log('Mjob: javni sitemap, izvirni ID-ji, varni opisi, predpomnilnik, omejitve in 404: uspešno.');
 
@@ -134,3 +134,22 @@ assert.equal(expandedMjobPlan.todo.length,48);
 assert.equal(expandedMjobPlan.latest,36);
 assert.equal(expandedMjobPlan.backlog,12);
 assert.equal(new Set(expandedMjobPlan.todo).size,48);
+
+
+// Potrjenih 48/48 uspešnih zahtevkov na 5.12. omogoča zmeren dvig
+// na 64, a nikoli več kot 80 zaporednih javnih podrobnosti na zajem.
+const scaledIds=Array.from({length:200},(_,i)=>String(499999-i));
+const scaledMjobPlan=planMjobDetails(scaledIds,{},64,currentTime);
+assert.equal(scaledMjobPlan.todo.length,64);
+assert.equal(scaledMjobPlan.latest,48);
+assert.equal(scaledMjobPlan.backlog,16);
+assert.equal(new Set(scaledMjobPlan.todo).size,64);
+const scaledNext=planMjobDetails(scaledIds,
+ Object.fromEntries(scaledMjobPlan.todo.map(id=>[id,'2026-12-05T13:00:00Z'])),
+ 64,currentTime);
+assert.equal(scaledNext.todo.length,64);
+assert.ok(scaledNext.todo.every(id=>!scaledMjobPlan.todo.includes(id)),
+ 'Mjob naj naslednji zajem ne ponavlja že prebranih svežih objav');
+assert.throws(()=>planMjobDetails(scaledIds,{},81,currentTime),/neveljaven načrt/);
+await assert.rejects(getMjob({maxDetails:81,fetchText:async()=>'<xml/>',
+ pauseMs:0}),/prevelika omejitev/);
