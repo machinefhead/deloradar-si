@@ -2,7 +2,7 @@ name: DeloRadar – nadzor zamujenih 12-urnih zajemov
 
 on:
   schedule:
-    - cron: '13 0,3,6,9,12,15,18,21 * * *'
+    - cron: '13 * * * *' # Lahka preverba vsako uro; celotni zajem šele po 12h
   workflow_dispatch:
 
 permissions:
