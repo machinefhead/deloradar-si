@@ -71,7 +71,7 @@ await assert.rejects(getMjob({ fetchText: async url => {
   if (url.endsWith('/sitemap.xml')) return sitemap;
   throw Error('HTTP 403');
 }, minimum: 2, maxDetails: 1, pauseMs: 0 }), /403/, 'Zavrnitev dostopa mora ustaviti uvoz');
-await assert.rejects(getMjob({ maxDetails: 51 }), /prevelika/);
+await assert.rejects(getMjob({ maxDetails: 81 }), /prevelika/);
 
 // Preverjanje ne sme trajno stradati starejših ID-jev, ko se vrh sitemapa obnavlja.
 const manyIds = Array.from({ length: 20 }, (_, i) => String(264665 - i));
