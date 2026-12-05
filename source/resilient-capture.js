@@ -131,6 +131,7 @@ export function mergeFullCapture(sources, results, baseline = {}, now = new Date
       count: items.length, lastAttemptAt: r.finishedAt || now, lastSuccessAt: ok ? (r.finishedAt || now) : oldSuccess,
       lastCheckedAt: ok ? (r.finishedAt || now) : oldSuccess,
       lastAttempts: r.attempts, failureKind: ok ? null : r.kind,
+      ...(ok ? { detailProgress: r.value?.captureProgress || null } : {}),
       captureStats: stats });
   });
   const jobs = markLikelyDuplicates([...new Map(all.map(j => [j.id, j])).values()]);
