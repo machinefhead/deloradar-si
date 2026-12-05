@@ -8,6 +8,15 @@ assert.equal(isWatchdogCaptureDue(fresh,now),false);
 assert.equal(isWatchdogCaptureDue({...fresh,lastFullCheckedAt:'2026-12-04T08:00:00Z'},now),true);
 assert.equal(isWatchdogCaptureDue({...fresh,lastFullCheckedAt:'2026-12-04T08:00:01Z'},now),false);
 assert.equal(isWatchdogCaptureDue({captureMode:'full',checkedAt:'2026-12-04T08:00:00Z'},now),true);
+assert.equal(isWatchdogCaptureDue(
+  {captureMode:'full',checkedAt:'2026-12-05T11:49:08.621Z'},
+  Date.parse('2026-12-05T23:49:08.620Z')),false,
+  'Nadzorni urni zagon nikoli ne prehiti 12 ur');
+assert.equal(isWatchdogCaptureDue(
+  {captureMode:'full',checkedAt:'2026-12-05T11:49:08.621Z'},
+  Date.parse('2026-12-05T23:49:08.621Z')),true,
+  'Po 12 urah se nadzor lahko odloči za nov zajem');
+
 assert.throws(()=>isWatchdogCaptureDue({checkedAt:'2026-12-04T19:00:00Z',captureMode:'incremental'},now),/veljavnega datuma/);
 assert.throws(()=>isWatchdogCaptureDue({lastFullCheckedAt:'nonsense'},now),/veljavnega datuma/);
 assert.throws(()=>isWatchdogCaptureDue({lastFullCheckedAt:'2026-12-05T00:00:00Z'},now),/veljavnega datuma/);
