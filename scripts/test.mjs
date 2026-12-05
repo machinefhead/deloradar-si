@@ -27,8 +27,8 @@ assert.match(pagesWorkflow, /if: steps\.full_capture\.outcome == 'success'\s*\n\
 assert.match(pagesWorkflow, /DETAIL_OPTIUS_LIMIT: '12'/, 'Optius podrobnosti morajo biti omejene na 12 na 12-urni zajem');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
   'Ciljna ZRSZ oznaka mora izključiti dodatni celotni zajem');
-assert.match(pagesWorkflow, /ZRSZ_VERIFY_NEW_LIMIT: '120'/,
-  'Redni 12-urni zajem preveri do 120 novih ZRSZ povezav');
+assert.match(pagesWorkflow, /ZRSZ_VERIFY_NEW_LIMIT: '160'/,
+  'Redni 12-urni zajem preveri do 160 novih ZRSZ povezav');
 assert.match(pagesWorkflow, /NOVARTIS_MAX_DETAILS: '16'\s*\n\s*MJOB_NEW_LIMIT: '64'/, 'Redni Novartis zajem mora dovoliti 16 podrobnosti');
 assert.match(pagesWorkflow, /MJOB_NEW_LIMIT: '64'\s*\n\s*run: npm run build/,
   'Redni 12-urni zajem Mjob uporablja največ 64 podrobnosti');

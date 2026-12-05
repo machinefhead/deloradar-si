@@ -103,7 +103,7 @@ jobs:
         if: (github.event_name == 'schedule' && steps.freshness.outputs.skip_full != 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture:full]') && !contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'full') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog' && steps.freshness.outputs.skip_full != 'true')
         env:
           ZRSZ_OFFICIAL_HTTP_ENABLED: '1'
-          ZRSZ_VERIFY_NEW_LIMIT: '120'
+          ZRSZ_VERIFY_NEW_LIMIT: '160'
           EURES_HTTP_ENABLED: '1'
           DELORADAR_REQUIRE_ALL_SOURCES: '0'
           CAREERJET_DATA_API_KEY: ${{ secrets.CAREERJET_DATA_API_KEY }}
