@@ -29,6 +29,8 @@ assert.equal(merged.captureSummary.retainedJobs,3);
 assert.equal(merged.lastAllSourcesSuccessfulAt,then);
 assert.equal(merged.lastFullCheckedAt,now);
 assert.deepEqual(merged.jobs.map(j=>j.id).sort(),['blocked-old','large-new','missing-old','rate-old','temporary-new']);
+assert.equal(merged.sources[0].detailProgress,null,
+  'Vir brez ločenih podrobnih podatkov ne sme podedovati zastarelega napredka');
 assert.equal(merged.sources[2].status,'stale');
 assert.equal(merged.sources[2].lastSuccessAt,then);
 assert.equal(merged.sources[2].captureStats.consecutiveFailures,1);
