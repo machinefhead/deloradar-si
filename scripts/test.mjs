@@ -288,8 +288,8 @@ sourceContext.lastFullCaptureSummary={total:3,successful:2,failed:1,retainedJobs
 sourceContext.lastUpdatedSources=['eures'];
 sourceContext.sources[1].detailProgress={attempted:12,updated:10,cached:4,failed:2,deferred:0,remaining:230,accessLimited:true};
 sourceContext.sourceRender();
-const detailHtml=sourceElements.get('sourceInsightsBody').innerHTML;
-assert.match(detailHtml,/Napredek dopolnjevanja po virih[\s\S]*EURES[\s\S]*dostop omejen/,
+const detailProgressHtml=sourceElements.get('sourceInsightsBody').innerHTML;
+assert.match(detailProgressHtml,/Napredek dopolnjevanja po virih[\s\S]*EURES[\s\S]*dostop omejen/,
   'Zajemnik mora ohraniti statistiko zavrnjenih zahtevkov v razdelku po virih');
 const targetedInsights=sourceElements.get('sourceInsightsBody').innerHTML;
 assert.match(targetedInsights,/Ciljni zajem: EURES/,
