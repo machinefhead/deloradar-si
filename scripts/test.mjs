@@ -14,8 +14,8 @@ assert.match(pagesWorkflow, /DETAIL_MERCATOR_LIMIT: '20'/,
   'Mercator lahko na 12h zajem preveri do 20 novih uradnih podrobnosti');
 
 const watchdogWorkflow = readFileSync(new URL('../.github/workflows/capture-watchdog.yml', import.meta.url), 'utf8');
-assert.match(watchdogWorkflow, /cron: '13 0,3,6,9,12,15,18,21 \* \* \*'/,
-  'Neodvisni 3-urni nadzor preveri zastoje rednega urnika');
+assert.match(watchdogWorkflow, /cron: '13 \* \* \* \*'/,
+  'Neodvisni urni nadzor zmanjša zamudo pri neuspelih načrtovanih 12-urnih zajemih');
 assert.match(watchdogWorkflow, /actions: write/, 'Nadzorni zagon lahko sproži samo uradni GitHub workflow');
 assert.match(watchdogWorkflow, /gh workflow run pages\.yml --ref main -f mode=watchdog/,
   'Samodejni nadomestni zagon mora uporabljati varovano izvedbo');
