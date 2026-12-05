@@ -10,7 +10,20 @@ if(!job)throw Error('Ni primernega oglasa Kariera.si');
 let response;
 try{response=await fetch(job.url,{redirect:'manual',signal:AbortSignal.timeout(16000),
  headers:{accept:'text/html','user-agent':'DeloRadar/0.1 (non-commercial job metadata index)'}})}
-catch(e){console.log('KARIERA COMPANY PROBE '+JSON.stringify({networkError:String(e.cause?.code||e.message).slice(0,100)}));process.exit(0)}
+catch(e){
+const detailStart=html.indexOf('details-post-data');
+const detailEnd=html.indexOf('/sl/oddaj-prijavo/',detailStart);
+const areas=[...html.matchAll(/\bPodjetje\b/gi)].slice(0,12).map(m=>{
+ const from=Math.max(0,m.index-210),to=Math.min(html.length,m.index+240);
+ const slice=html.slice(from,to);
+ return {index:m.index,inDetail:detailStart>=0&&m.index>=detailStart&&
+  (detailEnd<0||m.index<detailEnd),
+  tags:[...slice.matchAll(/<([a-z0-9]+)\b([^>]*?)>/gi)].slice(0,12)
+   .map(x=>({tag:x[1],class:x[2].match(/\bclass=["']([^"']+)["']/i)?.[1]||''})),
+  text:clean(slice).replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,'').slice(0,145)};
+});
+console.log('KARIERA COMPANY CONTEXT '+JSON.stringify({detailStart,detailEnd,count:areas.length,areas}));
+console.log('KARIERA COMPANY PROBE '+JSON.stringify({networkError:String(e.cause?.code||e.message).slice(0,100)}));process.exit(0)}
 if(response.status!==200){console.log('KARIERA COMPANY PROBE '+JSON.stringify({status:response.status}));process.exit(0)}
 const html=await response.text();if(html.length>1800000)throw Error('Prevelika stran');
 const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/&[a-z]+;/gi,' ').replace(/\s+/g,' ').trim();
