@@ -604,6 +604,35 @@ export const page = String.raw`<!doctype html>
           ' verjetnih skupin</strong> · '+showCount(groupedRecords)+
           ' izvornih oglasov, označenih v skupinah. Vsi ostanejo v izvozu izvornih oglasov.</p>'+
           '<p class="insightmuted">Združevanje temelji na preverljivem ujemanju; podobni oglasi niso samodejno izbrisani.</p>');
+        var detailRows=sources.filter(function(src){return src.detailProgress &&
+          Number.isInteger(src.detailProgress.attempted)});
+        if(detailRows.length){
+          detailRows.sort(function(a,b){
+            return (b.detailProgress.remaining||0)-(a.detailProgress.remaining||0)||
+              a.name.localeCompare(b.name,'sl');
+          });
+          var listDetails=detailRows.map(function(src){
+            var d=src.detailProgress;
+            return '<li><strong>'+safe(src.name)+'</strong>: '+showCount(d.updated)+' dopolnjenih, '+
+              showCount(d.cached)+' že preverjenih, '+showCount(d.remaining)+' še čaka'+
+              (d.deferred?' · '+showCount(d.deferred)+' odloženih':'')+
+              (d.failed?' · '+showCount(d.failed)+' neuspešnih':'')+
+              (d.accessLimited?' · <strong>dostop omejen – nadaljnji zahtevki ustavljeni</strong>':'')+
+              (src.status!=='live'?' · prejšnji uspešni zajem '+safe(formatTime(src.lastSuccessAt)):'')+
+              '</li>';
+          });
+          insights.push('<h3>Napredek dopolnjevanja po virih</h3>'+
+            '<p>'+showCount(detailRows.length)+' virov poroča o pridobivanju posameznih podrobnosti. '+
+            'Število preostalih pomeni čakalno vrsto, ne dokaz, da je oglas nepopoln.</p>'+
+            '<ul>'+listDetails.slice(0,5).join('')+'</ul>'+
+            (listDetails.length>5?'<details><summary>Prikaži vse ostale vire ('+
+              showCount(listDetails.length-5)+')</summary><ul>'+listDetails.slice(5).join('')+'</ul></details>':'')+
+            '<p class="insightmuted">Podatki so iz zadnjega uspešnega zajema posameznega vira; ob nedosegljivosti je ohranjen prejšnji rezultat.</p>');
+        }else{
+          insights.push('<h3>Napredek dopolnjevanja po virih</h3><p class="insightmuted">'+
+            'Podrobna statistika dopolnjevanja bo na voljo po naslednjem celotnem zajemu. '+
+            'Zgolj nova objava spletne strani teh števcev ne spremeni.</p>');
+        }
         var emptyCount=sources.filter(function(s){return s.status==='live'&&s.count===0}).length;
         if(emptyCount)insights.push('<p>Uspešno preverjeni viri brez oglasov: '+emptyCount+' (skriti v seznamu).</p>');
         var unavailable=sources.filter(function(s){return s.status!=='live'});

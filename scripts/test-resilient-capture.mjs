@@ -17,6 +17,8 @@ assert.deepEqual(attempts,{large:1,temporary:2,blocked:1,rate:1,missing:2,empty:
 assert.ok(order.indexOf('temporary:2')>order.indexOf('empty:1'));
 assert.deepEqual(waits,[3000,1500]);
 assert.equal(failureKind(new Error('fetch failed',{cause:{status:403}})),'access-denied');
+const progress={attempted:1,updated:1,cached:0,failed:0,deferred:0,remaining:2,accessLimited:false};
+Object.defineProperty(results[0].value,'captureProgress',{value:progress,enumerable:false});
 const then='2026-11-27T01:02:27Z',now='2026-12-02T12:00:00Z';
 const baseline={checkedAt:then,captureMode:'full',sources:sources.map(s=>({...s,status:'live',count:1})),jobs:sources.map(s=>job(s.id,s.id+'-old'))};
 const merged=mergeFullCapture(sources,results,baseline,now);
@@ -29,6 +31,10 @@ assert.equal(merged.captureSummary.retainedJobs,3);
 assert.equal(merged.lastAllSourcesSuccessfulAt,then);
 assert.equal(merged.lastFullCheckedAt,now);
 assert.deepEqual(merged.jobs.map(j=>j.id).sort(),['blocked-old','large-new','missing-old','rate-old','temporary-new']);
+assert.deepEqual(merged.sources[0].detailProgress,progress,
+  'Zajemnik mora ohraniti dejanske števce posameznih podrobnosti vira');
+assert.equal(merged.sources[1].detailProgress,null,
+  'Viri brez podrobnega parserja ne smejo podedovati tujih statistik');
 assert.equal(merged.sources[2].status,'stale');
 assert.equal(merged.sources[2].lastSuccessAt,then);
 assert.equal(merged.sources[2].captureStats.consecutiveFailures,1);

@@ -22,7 +22,7 @@ assert.match(watchdogWorkflow, /gh workflow run pages\.yml --ref main -f mode=wa
 assert.match(pagesWorkflow, /inputs\.mode == 'watchdog' && steps\.freshness\.outputs\.skip_full != 'true'/,
   'Nadzorni zagon ponovno preveri svežino pred celotnim zajemom');
 
-assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '200'/, 'Dopolnjevanje MojeDelo naj obdeluje do 200 podrobnosti na 12h');
+assert.match(pagesWorkflow, /DETAIL_MOJEDELO_LIMIT: '240'/, 'Dopolnjevanje MojeDelo naj obdeluje do 240 podrobnosti na 12h');
 assert.match(pagesWorkflow, /if: steps\.full_capture\.outcome == 'success'\s*\n\s*run: node scripts\/audit-snapshot\.mjs dist\/jobs\.json --review/, 'Popolnost vseh polj se preveri po vsakem celotnem zajemu brez novih HTTP zahtev');
 assert.match(pagesWorkflow, /DETAIL_OPTIUS_LIMIT: '12'/, 'Optius podrobnosti morajo biti omejene na 12 na 12-urni zajem');
 assert.match(pagesWorkflow, /contains\(github\.event\.head_commit\.message, '\[capture:full\]'\) && !contains\(github\.event\.head_commit\.message, '\[verify:zrsz\]'\)/,
@@ -272,6 +272,8 @@ runInNewContext(extract('function sourceRender(', 'function matchesJob('), sourc
 sourceContext.sourceRender();
 assert.equal(sourceElements.get('sourceSummary').textContent, '3 virov dosegljivih');
 
+assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Napredek dopolnjevanja po virih/,
+  'Po spremembi spletne strani brez polnega zajema mora biti jasno označeno, da napredek še ni izmerjen');
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Posnetek in čas zajema/,
   'Spodnje podrobnosti morajo vedno prikazati čas in vrsto posnetka');
 assert.match(sourceElements.get('sourceInsightsBody').innerHTML,/Popolnost objavljenih podatkov/,
@@ -284,7 +286,11 @@ sourceContext.lastFullCheckedAt='2026-12-03T08:30:00Z';
 sourceContext.captureSummary={total:1,successful:1,failed:0,freshJobs:25,retainedJobs:2};
 sourceContext.lastFullCaptureSummary={total:3,successful:2,failed:1,retainedJobs:1};
 sourceContext.lastUpdatedSources=['eures'];
+sourceContext.sources[1].detailProgress={attempted:12,updated:10,cached:4,failed:2,deferred:0,remaining:230,accessLimited:true};
 sourceContext.sourceRender();
+const detailProgressHtml=sourceElements.get('sourceInsightsBody').innerHTML;
+assert.match(detailProgressHtml,/Napredek dopolnjevanja po virih[\s\S]*EURES[\s\S]*dostop omejen/,
+  'Zajemnik mora ohraniti statistiko zavrnjenih zahtevkov v razdelku po virih');
 const targetedInsights=sourceElements.get('sourceInsightsBody').innerHTML;
 assert.match(targetedInsights,/Ciljni zajem: EURES/,
   'Ciljna posodobitev mora izrecno navesti osvežen vir');
