@@ -842,7 +842,7 @@ async function collect() {
   () => getIskraemeco(), () => getFirstJob(), () => getCinkarna(),
   async () => {
     mjobResult = await getMjob({ previous: baseline.jobs || [], previousState: baseline.discovery?.mjob || {},
-      maxDetails: Math.min(50, detailLimit('MJOB_NEW_LIMIT', 8)) });
+      maxDetails: Math.min(80, detailLimit('MJOB_NEW_LIMIT', 8)) });
     return mjobResult.jobs;
   },
   () => getKrka().then(result => { krkaResult = result; return result.jobs; }),
