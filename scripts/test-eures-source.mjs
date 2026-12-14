@@ -87,20 +87,32 @@ assert.equal(multiEures.location,'Koper, Ljubljana');
 const responses = [
   { numberRecords: 1, jvs: [hit] }, detail,
 ];
-const fetchImpl = async () => new Response(JSON.stringify(responses.shift()), {
-  status: 200, headers: { 'content-type': 'application/json' },
-});
+const initialSearchBodies = [];
+const fetchImpl = async (_url, options = {}) => {
+  if (options.method === 'POST') initialSearchBodies.push(JSON.parse(options.body));
+  return new Response(JSON.stringify(responses.shift()), {
+    status: 200, headers: { 'content-type': 'application/json' },
+  });
+};
 const result = await fetchEuresAdditional({ fetchImpl, pages: 1, pageSize: 1, maxDetails: 1, pauseMs: 0 });
 assert.equal(result.stats.unique, 1);
 assert.equal(result.jobs[0].title, 'Varilec');
-const searchedPages = [];
+assert.equal(initialSearchBodies.length, 1);
+assert.equal(initialSearchBodies[0].publicationPeriod, null);
+assert.equal(initialSearchBodies[0].minNumberPost, null);
+assert.equal(initialSearchBodies[0].userPreferredLanguage, null);
+assert.match(initialSearchBodies[0].sessionId, /^[A-Za-z0-9._-]{8,100}$/);
+const searchedPages = [], searchSessions = [], searchBodies = [];
 let activeSearches = 0, peakSearches = 0;
 const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetails: 0,
   pauseMs: 0, searchConcurrency: 2,
   fetchImpl: async (_url, options) => {
     activeSearches++;
     peakSearches = Math.max(peakSearches, activeSearches);
-    const page = JSON.parse(options.body).page;
+    const request = JSON.parse(options.body);
+    const page = request.page;
+    searchSessions.push(request.sessionId);
+    searchBodies.push(request);
     await new Promise(resolve => setTimeout(resolve, 5));
     activeSearches--;
     searchedPages.push(page);
@@ -110,6 +122,10 @@ const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetail
 });
 assert.deepEqual(searchedPages.sort(), [1, 2, 3, 4]);
 assert.equal(peakSearches, 2, 'EURES: največ dve iskalni strani hkrati');
+assert.equal(new Set(searchSessions).size, 1, 'EURES: vse strani istega zajema uporabljajo isti sessionId');
+assert.ok(searchSessions[0]);
+assert.ok(searchBodies.every(body => body.publicationPeriod === null &&
+  body.minNumberPost === null && body.userPreferredLanguage === null));
 await assert.rejects(fetchEuresAdditional({ startPage: 65, pages: 2 }), /neveljavne meje/);
 
 // Postopno zajemanje: v drugem pregledu preskoči potrjena in nadaljuj naprej,

@@ -1,15 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { extractEuresZrszCandidate, planZrszEuresMatches } from './zrsz-eures-map.js';
 
 const API = 'https://europa.eu/eures/api/jv-searchengine/public';
 const SEARCH_URL = API + '/jv-search/search';
 
-function searchBody(page, resultsPerPage) {
+function searchBody(page, resultsPerPage, sessionId) {
   return {
     page, resultsPerPage, sortSearch: 'MOST_RECENT', keywords: [],
-    locationCodes: ['si'], occupationUris: [], skillUris: [], requiredExperienceCodes: [],
+    publicationPeriod: null, locationCodes: ['si'],
+    occupationUris: [], skillUris: [], requiredExperienceCodes: [],
     positionScheduleCodes: [], sectorCodes: [], educationAndQualificationLevelCodes: [],
     positionOfferingCodes: [], euresFlagCodes: [], otherBenefitsCodes: [],
-    requiredLanguages: [], requestLanguage: 'sl',
+    requiredLanguages: [], minNumberPost: null, sessionId,
+    userPreferredLanguage: null, requestLanguage: 'sl',
   };
 }
 
@@ -25,7 +28,7 @@ async function readJson(response, maxBytes) {
 async function requestWithRetry(fetchImpl, url, init, maxBytes) {
   // Le en umirjen ponovni poskus pri začasni nedosegljivosti storitve.
   let response = await fetchImpl(url, init);
-  if ([429, 502, 503, 504].includes(response.status)) {
+  if ([502, 503, 504].includes(response.status)) {
     const retryAfter = Number(response.headers.get('retry-after'));
     const wait = Number.isFinite(retryAfter) && retryAfter > 0
       ? Math.min(retryAfter * 1000, 30_000) : 5_000;
@@ -56,12 +59,13 @@ export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
   if (!Array.isArray(excludeEuresIds)) throw Error('EURES: nepravilni že preverjeni ID-ji');
   const skip = new Set(excludeEuresIds);
   const searchResults = [];
+  const sessionId = randomUUID();
   let totalReported = null;
   for (let page = startPage; page < startPage + pages; page++) {
     const payload = await requestWithRetry(fetchImpl, SEARCH_URL, {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(searchBody(page, pageSize)),
+      body: JSON.stringify(searchBody(page, pageSize, sessionId)),
     }, 3_000_000);
     if (!Number.isInteger(payload.numberRecords) || !Array.isArray(payload.jvs)) throw Error('EURES: nepopoln seznam');
     totalReported = payload.numberRecords;

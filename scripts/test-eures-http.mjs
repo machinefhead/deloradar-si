@@ -10,6 +10,10 @@ const mockFetch = async (url, options) => {
     const request = JSON.parse(options.body);
     assert.deepEqual(request.locationCodes, ['si']);
     assert.equal(request.resultsPerPage, 2);
+    assert.equal(request.publicationPeriod, null);
+    assert.equal(request.minNumberPost, null);
+    assert.equal(request.userPreferredLanguage, null);
+    assert.match(request.sessionId, /^[A-Za-z0-9._-]{8,100}$/);
     data = { numberRecords: 3085, jvs: [{ id, title: 'Tehnolog' },
       { id: Buffer.from('10001-1003268517-S 1').toString('base64url') }] };
   } else data = { id, source: 'ZRSZ', reference: '3503870', documentId: 'RH54049' };
@@ -27,4 +31,12 @@ const skip = await fetchEuresZrszMatches(jobs, { fetchImpl: mockFetch,
   pageSize: 2, detailLimit: 2, excludeEuresIds: [id], pauseMs: 0 });
 assert.equal(skip.stats.detailsAttempted, 0);
 await assert.rejects(() => fetchEuresZrszMatches(jobs, { pageSize: 100 }), /neveljavne/);
-console.log('OK: EURES HTTP iskanje, slovenski filter, podrobnosti in predpomnjenje');
+let rateLimitedCalls = 0;
+await assert.rejects(() => fetchEuresZrszMatches(jobs, { detailLimit: 0, pauseMs: 0,
+  fetchImpl: async () => {
+    rateLimitedCalls++;
+    return new Response('rate limited', { status: 429 });
+  },
+}), /HTTP 429/);
+assert.equal(rateLimitedCalls, 1, 'EURES: 429 se ne ponavlja');
+console.log('OK: EURES HTTP iskanje, zahtevana polja, slovenski filter, podrobnosti in predpomnjenje');

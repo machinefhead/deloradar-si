@@ -16,6 +16,8 @@ assert.match(pagesWorkflow, /DETAIL_MERCATOR_LIMIT: '20'/,
 const incrementalBuilder = readFileSync(new URL('../scripts/build-incremental.mjs', import.meta.url), 'utf8');
 assert.match(incrementalBuilder, /'trenkwalder'/,
   'Ciljni graditelj mora podpirati osvežitev Trenkwalderja brez polnega zajema');
+assert.match(incrementalBuilder, /searchConcurrency: 2/,
+  'Ciljni EURES zajem mora uporabljati enako omejeno sočasnost kot polni zajem');
 
 const watchdogWorkflow = readFileSync(new URL('../.github/workflows/capture-watchdog.yml', import.meta.url), 'utf8');
 assert.match(watchdogWorkflow, /cron: '13 \* \* \* \*'/,

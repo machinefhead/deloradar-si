@@ -1,13 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { readableJobText } from './job-details.js';
 
 const BASE = 'https://europa.eu/eures/api/jv-searchengine/public';
 const SEARCH = BASE + '/jv-search/search';
 
-function payload(page, resultsPerPage) {
-  return { page, resultsPerPage, sortSearch: 'MOST_RECENT', keywords: [], locationCodes: ['si'],
+function payload(page, resultsPerPage, sessionId) {
+  return { page, resultsPerPage, sortSearch: 'MOST_RECENT', keywords: [],
+    publicationPeriod: null, locationCodes: ['si'],
     occupationUris: [], skillUris: [], requiredExperienceCodes: [], positionScheduleCodes: [],
     sectorCodes: [], educationAndQualificationLevelCodes: [], positionOfferingCodes: [],
-    euresFlagCodes: [], otherBenefitsCodes: [], requiredLanguages: [], requestLanguage: 'sl' };
+    euresFlagCodes: [], otherBenefitsCodes: [], requiredLanguages: [],
+    minNumberPost: null, sessionId, userPreferredLanguage: null, requestLanguage: 'sl' };
 }
 
 async function json(response, limit = 3_000_000) {
@@ -265,14 +268,15 @@ export function reuseRecentEuresJobs(previousJobs, now = Date.now(), maxAgeMs = 
 export async function fetchEuresAdditional(options = {}) {
   const { fetchImpl = fetch, pages = 1, startPage = 1, pageSize = 50,
     maxDetails = 50, concurrency = 2, searchConcurrency = 4, pauseMs = 200,
-    retryDelayMs = 5000, wait = sleep,
+    retryDelayMs = 5000, wait = sleep, sessionId = randomUUID(),
     existingJobs = [], previousCheckedAt = {}, now = Date.now() } = options;
   if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs, retryDelayMs].every(Number.isInteger) ||
     pages < 1 || pages > 65 || startPage < 1 || startPage > 65 || startPage + pages - 1 > 65 ||
     pageSize < 1 || pageSize > 50 || maxDetails < 0 || maxDetails > 4000 ||
     concurrency < 1 || concurrency > 3 || searchConcurrency < 1 || searchConcurrency > 6 ||
     pauseMs < 0 || pauseMs > 10000 || retryDelayMs < 0 || retryDelayMs > 30000 ||
-    typeof wait !== 'function' || !Array.isArray(existingJobs) ||
+    typeof wait !== 'function' || typeof sessionId !== 'string' ||
+    !/^[A-Za-z0-9._-]{8,100}$/.test(sessionId) || !Array.isArray(existingJobs) ||
     !Number.isFinite(now) || !previousCheckedAt ||
     typeof previousCheckedAt !== 'object' || Array.isArray(previousCheckedAt)) {
     throw Error('EURES: neveljavne meje poizvedb');
@@ -285,7 +289,7 @@ export async function fetchEuresAdditional(options = {}) {
     const results = await Promise.all(batch.map(async page => requestEuresJson(fetchImpl, SEARCH, {
       method: 'POST', signal: AbortSignal.timeout(30000),
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(payload(page, pageSize)),
+      body: JSON.stringify(payload(page, pageSize, sessionId)),
     }, 3_000_000, wait, retryDelayMs)));
     for (const result of results) {
       if (!Array.isArray(result.jvs) || !Number.isInteger(result.numberRecords)) throw Error('EURES: neveljaven seznam');
