@@ -696,6 +696,8 @@ assert.equal(trenkwalder[0].location,'Maribor');
 assert.equal(trenkwalder[0].date,'2026-11-20');
 
 const agadoCard = (id, title, location, date) => `<div class="single_job_student" style="box-sizing:border-box;"><a target="_blank" href="https://www.agado.si/iskalci/69/vsa-prosta-delovna-mesta/j${id}/oglas-${id}"></a><div class="job_date">${date}<hr>${id}</div><div class="job_title"><h5>${title}</h5></div><div class="job_details"><div class="half_width"><mark>Vrsta dela</mark><br></br><span>ELEKTROTEHNIKA</span></div><div class="half_width"><mark>Lokacija:</mark><br></br><span>${location}</span></div></div></div>`;
+assert.throws(() => parseAgadoListings('<html><title>One moment, please...</title><body>cf-chl challenge</body></html>'),
+  /zaščitni izziv/, 'Agado zaščitni odziv ni prazen seznam oglasov');
 const agado = parseAgadoListings([
   agadoCard('123', 'Elektrotehnik (m/ž)', 'Maribor<br>(Podravska)', '17.11.26'),
   agadoCard('124', 'Električar - Avstrija', 'Graz<br>(Steiermark)', '16.11.26'),
@@ -745,6 +747,13 @@ await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
   throw Error('HTTP 403: Agado');
 } }), /403/);
 assert.deepEqual(blockedCalls, [agadoPrimary], 'Ob 403 nikoli ne preizkušamo drugega naslova');
+const challengeCalls = [];
+await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
+  challengeCalls.push(url);
+  return '<html><title>One moment, please...</title><body>cf-chl challenge</body></html>';
+} }), /zaščitni izziv/);
+assert.deepEqual(challengeCalls, [agadoPrimary],
+  'Zaščitni izziv se ne sme obravnavati kot napačna struktura ali sprožiti nadomestne poti');
 const throttledCalls = [];
 await assert.rejects(getAgado({ pauseMs: 0, fetchText: async url => {
   throttledCalls.push(url); throw Error('HTTP 429');
