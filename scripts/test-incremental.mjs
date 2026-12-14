@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot, mergeOptiusSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
@@ -249,6 +249,29 @@ assert.throws(() => mergeEuresSnapshot(novartisMerged,
     checkedAt: euresState, stats: { searchHits: 1 } }), /neveljaven/);
 assert.throws(() => mergeEuresSnapshot(novartisMerged,
   { jobs: [], checkedAt: euresState, stats: { searchHits: 1 } }), /ni uspešno/);
+
+const optiusUrl = 'https://www.optius.com/iskalci/prosta-delovna-mesta/test-job';
+const optiusJob = {
+  id: 'optius:' + optiusUrl, source: 'Optius', company: 'Mercator d.o.o.',
+  title: 'Prodajalec', location: 'Ljubljana',
+  description: 'Kratek izvirni RSS povzetek oglasa.',
+  descriptionIsPartial: true, descriptionOrigin: 'Optius RSS', url: optiusUrl,
+};
+const optiusProgress = { attempted: 1, updated: 1, cached: 0, failed: 0,
+  deferred: 0, remaining: 308, accessLimited: false };
+const optiusMerged = mergeOptiusSnapshot(previous,
+  { jobs: [optiusJob], progress: optiusProgress }, '2026-12-14T23:00:00Z');
+assert.equal(optiusMerged.jobs.filter(job => job.source === 'Optius').length, 1);
+assert.equal(optiusMerged.jobs.find(job => job.source === 'Optius').descriptionIsPartial, true,
+  'RSS povzetek mora ostati označen kot delen, dokler ga ne zamenja preverjena podrobnost');
+assert.equal(optiusMerged.sources.find(s => s.id === 'optius').count, 1);
+assert.deepEqual(optiusMerged.sources.find(s => s.id === 'optius').detailProgress, optiusProgress);
+assert.deepEqual(optiusMerged.lastUpdatedSources, ['optius']);
+assert.equal(optiusMerged.lastFullCheckedAt, previous.checkedAt);
+assert.equal(optiusMerged.captureMode, 'incremental');
+assert.throws(() => mergeOptiusSnapshot(previous,
+  { jobs: [{ ...optiusJob, url: 'https://evil.example/iskalci/prosta-delovna-mesta/test-job' }],
+    progress: optiusProgress }), /neveljaven/);
 
 const manpowerJob = {
   id: 'manpower:316772', source: MANPOWER_SOURCE, company: MANPOWER_SOURCE,
