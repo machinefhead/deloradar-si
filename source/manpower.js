@@ -107,7 +107,8 @@ function manpowerHeadingSections(html) {
     const next = headings[i + 1]?.index ?? scope.length;
     const body = stripManpowerContacts(scope.slice(headings[i].index + headings[i][0].length, next));
     if (!body) continue;
-    if (/^o delovnem mestu\b/.test(label)) sections.summary = body;
+    if (/^opis\b/.test(label)) sections.description = body;
+    else if (/^(?:o delovnem mestu|kratek opis)\b/.test(label)) sections.summary = body;
     else if (/naloge|odgovornost/.test(label)) sections.responsibilities = body;
     else if (/zahteve|pričakovanja|izkušnje/.test(label)) sections.requirements = body;
     else if (/ponudba|ugodnosti/.test(label)) sections.benefits = body;
@@ -124,10 +125,10 @@ export function parseManpowerDetails(html, listing) {
   const schema = posting ? jobPostingDetails(posting) : {};
   const sections = manpowerHeadingSections(html);
   const descriptionParts = [
-    sections.summary, sections.responsibilities, sections.requirements, sections.benefits,
+    sections.description, sections.summary, sections.responsibilities, sections.requirements, sections.benefits,
   ].filter(Boolean);
   const sectionDescription = descriptionParts.join('\n\n').slice(0, 20_000);
-  const description = stripManpowerContacts(schema.description || sectionDescription);
+  const description = stripManpowerContacts(schema.description || sections.description || sectionDescription);
   if (!description || description.length < 30) return null;
 
   const details = { ...schema, description };
