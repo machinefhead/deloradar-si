@@ -38,6 +38,36 @@ assert.match(parsed.description, /Vzdrževanje strežnikov/);
 assert.match(parsed.requirements, /poznavanje Linuxa/);
 assert.match(parsed.benefits, /Fleksibilen delovni čas/);
 assert.doesNotMatch(JSON.stringify(parsed), /040 123 456/, 'Osebnih kontaktnih številk iz CTA ne shranjujemo');
+
+const modernPosting = {
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: 'Sistemski inženir m/ž',
+  description: '<p>Celovit opis delovnega mesta z vzdrževanjem strežnikov in poslovnih aplikacij.</p>',
+  datePosted: '2026-11-20',
+  identifier: { '@type': 'PropertyValue', value: '314857' },
+  experienceRequirements: '3-5 let delovnih izkušenj',
+};
+const modernDetail = [
+  '<div class="job-posts-page"><h1>Sistemski inženir m/ž</h1>',
+  '<script type="application/ld+json">' + JSON.stringify(modernPosting) + '</script>',
+  '<h6>O delovnem mestu</h6><p>Samostojno delo pri razvoju in vzdrževanju informacijskih sistemov.</p>',
+  '<h6>Naloge in odgovornosti</h6><ul><li>Vzdrževanje strežnikov in omrežij.</li><li>Skrb za varnost sistemov.</li></ul>',
+  '<h6>Zahteve in zaželene izkušnje</h6><p>Dobro poznavanje Linuxa in vsaj tri leta izkušenj.</p>',
+  '<h6>Ponudba in ugodnosti</h6><p>Fleksibilen delovni čas in dodatno izobraževanje.</p>',
+  '<h6>Vaši podatki</h6><form><input value="oseba@example.com"><input value="040 123 456"></form>',
+  '<h6>Soglasja</h6><p>Osebni podatki</p></div>',
+].join('');
+const modernParsed = parseManpowerDetails(modernDetail, listed[0]);
+assert.match(modernParsed.description, /Celovit opis delovnega mesta/);
+assert.match(modernParsed.responsibilities, /Vzdrževanje strežnikov/);
+assert.match(modernParsed.requirements, /poznavanje Linuxa/);
+assert.match(modernParsed.benefits, /Fleksibilen delovni čas/);
+assert.match(modernParsed.experience, /3-5 let delovnih izkušenj/);
+assert.equal(modernParsed.date, '2026-11-20T00:00:00.000Z');
+assert.doesNotMatch(JSON.stringify(modernParsed), /oseba@example\.com|040 123 456/,
+  'Novi parser ne sme zajeti podatkov iz prijavnega obrazca');
+
 assert.equal(parseManpowerDetails(detail.replace('Sistemski inženir m/ž', 'Drug naziv'), listed[0]), null,
   'Podrobnosti napačnega oglasa se ne pripojijo');
 
