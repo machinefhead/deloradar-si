@@ -41,8 +41,9 @@ export function parseNovartisListing(html) {
     throw Error('Novartis: sumljivo število objav');
   }
   const tbody = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
+  const rows = [...tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
   const items = [];
-  for (const match of tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+  for (const match of rows) {
     const row = match[1];
     const titleCell = col(row, 'title');
     const anchor = titleCell.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
@@ -61,7 +62,9 @@ export function parseNovartisListing(html) {
       locationConfidence: site ? 'city-confirmed' : 'country-only',
       jobCategory, employmentType, url: official.url });
   }
-  return { total, items: [...new Map(items.map(item => [item.id, item])).values()] };
+  const uniqueItems = [...new Map(items.map(item => [item.id, item])).values()];
+  return { total, rawRows: rows.length, parsedRows: items.length,
+    duplicates: items.length - uniqueItems.length, items: uniqueItems };
 }
 
 function jsonJobs(html) {
@@ -155,15 +158,25 @@ export async function getNovartis({
   }
   const pageCount = Math.ceil(first.total / 10);
   if (pageCount > maxPages && !allowPartial) throw Error('Novartis: preveč strani za varni zajem');
-  const seen = new Map(first.items.map(item => [item.id, item]));
+  const seen = new Map();
+  let rawRows = 0, parsedRows = 0, duplicateRows = 0;
+  const addPage = result => {
+    rawRows += Number.isInteger(result.rawRows) ? result.rawRows : result.items.length;
+    parsedRows += Number.isInteger(result.parsedRows) ? result.parsedRows : result.items.length;
+    duplicateRows += Number.isInteger(result.duplicates) ? result.duplicates : 0;
+    for (const item of result.items) {
+      if (seen.has(item.id)) duplicateRows++;
+      seen.set(item.id, item);
+    }
+  };
+  addPage(first);
   const pages = Math.min(pageCount, maxPages);
   for (let page = 1; page < pages; page++) {
     if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
-    const result = parseNovartisListing(await fetchText(novartisPageUrl(page)));
-    for (const item of result.items) seen.set(item.id, item);
+    addPage(parseNovartisListing(await fetchText(novartisPageUrl(page))));
   }
-  if (!allowPartial && seen.size < Math.ceil(first.total * 0.9)) {
-    throw Error('Novartis: manj kot 90 % prepoznanih oglasov; ohrani stari posnetek');
+  if (!allowPartial && parsedRows < Math.ceil(first.total * 0.9)) {
+    throw Error('Novartis: manj kot 90 % vrstic je prepoznanih; ohrani stari posnetek');
   }
   const previousMap = new Map(previous.filter(x => x.source === NOVARTIS_SOURCE)
     .map(x => [x.id, x]));
@@ -191,9 +204,13 @@ export async function getNovartis({
     else unavailable++;
   }
   if (!jobs.size) throw Error('Novartis: noben izvirni oglas ni potrjen');
+  const unparsedRows = Math.max(0, first.total - parsedRows);
+  const remainingDetails = Math.max(0, candidates.length - attempted) + unavailable;
   const result = { jobs: [...jobs.values()], progress: { checked: jobs.size,
-    total: first.total, listed: seen.size, requested: attempted,
-    unavailable, pending: jobs.size < first.total || pages < pageCount,
+    total: first.total, listed: seen.size, rawRows, parsedRows,
+    duplicates: duplicateRows, unparsedRows, candidates: candidates.length,
+    requested: attempted, remainingDetails, unavailable,
+    pending: pages < pageCount || unparsedRows > 0 || remainingDetails > 0,
     pages, pagesTotal: pageCount } };
   console.log('Novartis: ' + result.jobs.length + ' potrjenih uradnih oglasov, ' +
     attempted + ' novih podrobnosti; ' + pages + '/' + pageCount + ' strani.');
