@@ -656,6 +656,14 @@ export const page = String.raw`<!doctype html>
             showCount(zp.pendingAfter)+' kandidatov še čaka · '+showCount(zp.noCandidate)+' brez kandidata · '+
             safe(formatTime(zp.lastCheckedAt))+'.</p>');
         }
+        var novartisSource=sources.find(function(src){return src.id==='novartis'});
+        if(novartisSource&&novartisSource.novartis){
+          var np=novartisSource.novartis;
+          insights.push('<p><strong>Novartis:</strong> '+showCount(np.listed)+' unikalnih od '+showCount(np.total)+
+            ' prijavljenih vrstic · '+showCount(np.duplicates)+' podvojenih · '+showCount(np.unparsedRows)+
+            ' neprepoznanih · '+showCount(np.pages)+'/'+showCount(np.pagesTotal)+' strani · '+
+            (np.pending?'še v obdelavi':'vse vrstice in podrobnosti obdelane')+'.</p>');
+        }
         var linkedinSource=sources.find(function(s){return s.id==='linkedin'&&s.status==='live'&&s.scanProgress});
         if(linkedinSource)insights.push('<p><strong>LinkedIn:</strong> '+linkedinSource.count+' preverjenih oglasov · pregledanih '+linkedinSource.scanProgress.checked+' od '+linkedinSource.scanProgress.total+' javnih kandidatov · '+(linkedinSource.scanProgress.pending?'pregled se nadaljuje postopno':'trenutno objavljeni kandidati so pregledani')+' · brez zahtevkov na LinkedIn.</p>');
         var mjobSource=sources.find(function(s){return s.id==='mjob'&&s.status==='live'&&s.mjob});
