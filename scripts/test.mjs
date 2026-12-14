@@ -39,6 +39,8 @@ assert.ok(pagesWorkflow.includes("github.event_name == 'push' && '30' || inputs.
 assert.match(pagesWorkflow, /\[import:eures\]/, 'EURES mora imeti samostojen ciljni zajem');
 assert.match(pagesWorkflow, /\[import:novartis\]/,
   'Novartis mora imeti lastno ciljno objavo brez osveževanja drugih virov');
+assert.match(pagesWorkflow, /\[import:trenkwalder\]/,
+  'Trenkwalder mora imeti ciljno osvežitev brez celotnega zajema');
 assert.match(page, /cache:'no-cache'/,
   'Oglase osveži s ponovnim preverjanjem predpomnilnika');
 assert.doesNotMatch(page, /\?v='\+Date\.now\(\)/,
