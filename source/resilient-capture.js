@@ -5,6 +5,30 @@ import { markLikelyDuplicates } from './duplicates.js';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 const validDate = x => typeof x === 'string' && Number.isFinite(Date.parse(x));
+export function failureDetail(error) {
+  const messages = [];
+  for (let current = error, depth = 0; current && depth < 4; current = current.cause, depth++) {
+    let message = String(current.message || current || '').trim();
+    if (!message) continue;
+    message = message
+      .replace(/https?:\\/\\/[^\\s"'<>]+/gi, value => {
+        try {
+          const url = new URL(value);
+          return url.origin + url.pathname;
+        } catch {
+          return '[URL]';
+        }
+      })
+      .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, '[e-pošta]')
+      .replace(/\\bBearer\\s+\\S+/gi, 'Bearer [skrito]')
+      .replace(/\\b(api[_-]?key|token|secret|password|authorization)\\b(\\s*[:=]\\s*)[^\\s,;]+/gi, '$1$2[skrito]')
+      .replace(/\\s+/g, ' ')
+      .trim();
+    if (message && !messages.includes(message)) messages.push(message);
+  }
+  return messages.join(' <- ').slice(0, 240);
+}
+
 export function failureKind(error) {
   const chain = [];
   for (let e = error, n = 0; e && n < 4; e = e.cause, n++) {
@@ -46,7 +70,9 @@ export async function collectWithRetry(sources, factories, {
       return { status: 'fulfilled', value: jobs, attempts, finishedAt: new Date().toISOString() };
     } catch (error) {
       const kind = failureKind(error);
-      warn('DeloRadar: vir ' + source.id + ' neuspešen: ' + kind + ', poskus ' + attempts);
+      const detail = failureDetail(error);
+      warn('DeloRadar: vir ' + source.id + ' neuspešen: ' + kind +
+        (detail ? ' (' + detail + ')' : '') + ', poskus ' + attempts);
       return { status: 'rejected', kind, attempts, finishedAt: new Date().toISOString() };
     }
   }
