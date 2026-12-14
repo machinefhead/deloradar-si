@@ -19,6 +19,22 @@ async function json(response, limit = 3_000_000) {
   return JSON.parse(raw);
 }
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function requestEuresJson(fetchImpl, url, init, limit, wait, retryDelayMs) {
+  let response = await fetchImpl(url, init);
+  // Ponovi samo začasne napake strežnika. 401/403/429 se nikoli ne obidejo.
+  if ([502, 503, 504].includes(response.status)) {
+    const retryAfter = Number(response.headers.get('retry-after'));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 30_000) : retryDelayMs;
+    try { await response.body?.cancel(); } catch {}
+    await wait(delay);
+    response = await fetchImpl(url, init);
+  }
+  return json(response, limit);
+}
+
 export function euresSourceHint(id) {
   if (!/^[\w-]{8,180}$/.test(String(id || ''))) return '';
   const decoded = Buffer.from(id, 'base64url').toString('utf8');
@@ -249,12 +265,14 @@ export function reuseRecentEuresJobs(previousJobs, now = Date.now(), maxAgeMs = 
 export async function fetchEuresAdditional(options = {}) {
   const { fetchImpl = fetch, pages = 1, startPage = 1, pageSize = 50,
     maxDetails = 50, concurrency = 2, searchConcurrency = 4, pauseMs = 200,
+    retryDelayMs = 5000, wait = sleep,
     existingJobs = [], previousCheckedAt = {}, now = Date.now() } = options;
   if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs].every(Number.isInteger) ||
     pages < 1 || pages > 65 || startPage < 1 || startPage > 65 || startPage + pages - 1 > 65 ||
     pageSize < 1 || pageSize > 50 || maxDetails < 0 || maxDetails > 4000 ||
     concurrency < 1 || concurrency > 3 || searchConcurrency < 1 || searchConcurrency > 6 ||
-    pauseMs < 0 || pauseMs > 10000 || !Array.isArray(existingJobs) ||
+    pauseMs < 0 || pauseMs > 10000 || retryDelayMs < 0 || retryDelayMs > 30000 ||
+    typeof wait !== 'function' || !Array.isArray(existingJobs) ||
     !Number.isFinite(now) || !previousCheckedAt ||
     typeof previousCheckedAt !== 'object' || Array.isArray(previousCheckedAt)) {
     throw Error('EURES: neveljavne meje poizvedb');
@@ -264,11 +282,11 @@ export async function fetchEuresAdditional(options = {}) {
   const startedAt = Date.now();
   for (let p = startPage; p < startPage + pages; p += searchConcurrency) {
     const batch = Array.from({ length: Math.min(searchConcurrency, startPage + pages - p) }, (_, i) => p + i);
-    const results = await Promise.all(batch.map(async page => json(await fetchImpl(SEARCH, {
+    const results = await Promise.all(batch.map(async page => requestEuresJson(fetchImpl, SEARCH, {
       method: 'POST', signal: AbortSignal.timeout(30000),
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify(payload(page, pageSize)),
-    }))));
+    }, 3_000_000, wait, retryDelayMs)));
     for (const result of results) {
       if (!Array.isArray(result.jvs) || !Number.isInteger(result.numberRecords)) throw Error('EURES: neveljaven seznam');
       searchHits.push(...result.jvs);
@@ -296,9 +314,10 @@ export async function fetchEuresAdditional(options = {}) {
     while (next < candidates.length && !blocked) {
       const hit = candidates[next++];
       try {
-        const detail = await json(await fetchImpl(BASE + '/jv/id/' + encodeURIComponent(hit.id) + '?requestLang=sl', {
-          headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000),
-        }), 500_000);
+        const detail = await requestEuresJson(fetchImpl,
+          BASE + '/jv/id/' + encodeURIComponent(hit.id) + '?requestLang=sl', {
+            headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000),
+          }, 500_000, wait, retryDelayMs);
         if (detail.id !== hit.id) throw Error('EURES: neujemajoč ID');
         // Preverjeni ID zabeležimo tudi, če je oglas pozneje izločen kot
         // ZRSZ, brez slovenske lokacije ali podvojitev drugega portala.
