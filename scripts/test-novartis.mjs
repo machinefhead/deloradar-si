@@ -21,6 +21,9 @@ const first = list(Array.from({ length: 10 }, (_, i) => row(i + 1)));
 const second = list([row(11)]);
 const initial = parseNovartisListing(first);
 assert.equal(initial.total, 11);
+assert.equal(initial.rawRows, 10);
+assert.equal(initial.parsedRows, 10);
+assert.equal(initial.duplicates, 0);
 assert.equal(initial.items.length, 10);
 assert.equal(initial.items[0].id, 'novartis:10080001');
 assert.equal(initial.items[0].reference, 'REQ-10080001');
@@ -99,6 +102,40 @@ assert.ok(!b.calls.includes(path(1)), 'Sveži opisi ne smejo biti ponovno zahtev
 const d = await pass(b.output.jobs);
 assert.equal(d.output.jobs.length, 6);
 assert.equal(d.output.progress.requested, 2);
+const duplicateFirst = list(Array.from({ length: 10 }, (_, i) => row(i + 1)), 11);
+const duplicateSecond = list([row(10), row(11)], 11);
+const duplicateItems = [
+  ...parseNovartisListing(duplicateFirst).items,
+  ...parseNovartisListing(duplicateSecond).items,
+];
+const duplicatePrevious = [...new Map(duplicateItems.map(item => [item.id, {
+  ...item, source: NOVARTIS_SOURCE, description: 'Popoln predpomnjen opis '.repeat(10),
+  deadline: '2026-12-30',
+}])).values()];
+const duplicateResult = await getNovartis({
+  previous: duplicatePrevious, maxDetails: 1, maxPages: 2, pauseMs: 0, now,
+  fetchText: async url => url === novartisPageUrl(0) ? duplicateFirst : duplicateSecond,
+});
+assert.equal(duplicateResult.jobs.length, 11);
+assert.equal(duplicateResult.progress.rawRows, 12);
+assert.equal(duplicateResult.progress.parsedRows, 12);
+assert.equal(duplicateResult.progress.listed, 11);
+assert.equal(duplicateResult.progress.duplicates, 1);
+assert.equal(duplicateResult.progress.unparsedRows, 0);
+assert.equal(duplicateResult.progress.remainingDetails, 0);
+assert.equal(duplicateResult.progress.pending, false,
+  'Podvojena vrstica ne sme biti prikazana kot manjkajoč oglas');
+
+const unparsedSecond = list([row(11, { country: 'Croatia' })], 11);
+const unparsedResult = await getNovartis({
+  previous: duplicatePrevious.filter(job => job.id !== 'novartis:' + reqId(11)),
+  maxDetails: 1, maxPages: 2, pauseMs: 0, now,
+  fetchText: async url => url === novartisPageUrl(0) ? duplicateFirst : unparsedSecond,
+});
+assert.equal(unparsedResult.progress.unparsedRows, 1);
+assert.equal(unparsedResult.progress.pending, true,
+  'Resnično neprepoznana vrstica mora ostati označena kot čakajoča');
+
 await assert.rejects(getNovartis({ maxPages: 1, maxDetails: 1, pauseMs: 0,
   now, fetchText: async () => first }), /preveč strani/);
 const partial = await getNovartis({ maxPages: 1, allowPartial: true,
