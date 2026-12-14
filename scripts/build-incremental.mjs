@@ -13,6 +13,7 @@ import { getNovartis, NOVARTIS_SOURCE } from '../source/novartis.js';
 import { getPublicTrenkwalder, TRENKWALDER_SOURCE } from '../source/trenkwalder-search.js';
 import { getDm } from '../source/next-sources.js';
 import { getManpower, MANPOWER_SOURCE } from '../source/manpower.js';
+import { fetchPublicSnapshot } from '../source/public-snapshot.js';
 import { fetchEuresAdditional } from '../source/eures-source.js';
 import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot } from '../source/incremental.js';
 
@@ -26,20 +27,30 @@ assert.ok(source !== 'manpower' || (Number.isInteger(manpowerMaxDetails) && manp
 assert.ok(source !== 'mjob' || (Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 50),
   'Mjob: na en zagon dovoli največ 50 podrobnosti');
 const fixtureIndex = process.argv.indexOf('--fixture');
-let bytes;
+let bytes, baselineAge = 'fixture', baselineUrl = 'fixture', baselineEtag = 'fixture';
 if (fixtureIndex >= 0) {
   assert.ok(process.argv[fixtureIndex + 1], 'Za --fixture podaj pot do jobs.json');
   bytes = await readFile(resolve(process.argv[fixtureIndex + 1]));
 } else {
-  const response = await fetch(publicSnapshot, {
-    headers: { accept: 'application/json' }, signal: AbortSignal.timeout(60_000),
+  const fetched = await fetchPublicSnapshot({
+    url: publicSnapshot, timeoutMs: 60_000, maxBytes: 35_000_000,
   });
-  assert.equal(response.status, 200, 'Zadnji javni posnetek ni dosegljiv; objavo prekini');
-  assert.ok(Number(response.headers.get('content-length') || 0) <= 35_000_000, 'Javni posnetek je prevelik');
-  bytes = Buffer.from(await response.arrayBuffer());
+  bytes = fetched.bytes;
+  baselineAge = fetched.age || 'not-provided';
+  baselineUrl = fetched.url;
+  baselineEtag = fetched.etag || 'not-provided';
 }
 assert.ok(bytes.length > 100 && bytes.length <= 35_000_000, 'Javni posnetek je prazen ali prevelik');
 const previous = JSON.parse(bytes.toString('utf8'));
+const baselineSource = previous.sources?.find(item => item.id === source);
+console.log('Incremental baseline: ' + JSON.stringify({
+  checkedAt: previous.checkedAt,
+  lastUpdatedSources: previous.lastUpdatedSources || [],
+  sourceLastSuccessAt: baselineSource?.lastSuccessAt || null,
+  sourceRemaining: baselineSource?.detailProgress?.remaining ?? baselineSource?.[source]?.remaining ?? null,
+  cacheAge: baselineAge, etag: baselineEtag,
+  cacheBusted: baselineUrl !== 'fixture',
+}));
 const result = source === 'manpower' ? await (async () => {
   let progress;
   const jobs = await getManpower({
