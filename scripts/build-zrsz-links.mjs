@@ -5,21 +5,19 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { page } from '../source/page.js';
 import { discoverZrszPublicClient, verifyZrszFreshLinks } from '../source/zrsz-official-http.js';
 import { mergeZrszVerifiedSnapshot } from '../source/zrsz-targeted.js';
+import { fetchPublicSnapshot } from '../source/public-snapshot.js';
 
 const url = 'https://machinefhead.github.io/deloradar-si/jobs.json';
 const maxBytes = 35_000_000;
 const maxDetails = Number(process.env.ZRSZ_LINKS_LIMIT || '20');
 assert.ok(Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 30,
   'ZRSZ: ciljna omejitev mora biti med 1 in 30');
-const response = await fetch(url, {
-  headers: { accept: 'application/json' }, signal: AbortSignal.timeout(60_000),
-});
-assert.equal(response.status, 200, 'ZRSZ: javni posnetek ni dosegljiv');
-assert.ok(Number(response.headers.get('content-length') || 0) <= maxBytes,
-  'ZRSZ: javni posnetek je prevelik');
-const original = Buffer.from(await response.arrayBuffer());
-assert.ok(original.length > 100 && original.length <= maxBytes, 'ZRSZ: posnetek je neveljaven');
-const snapshot = JSON.parse(original.toString('utf8'));
+const fetched = await fetchPublicSnapshot({ url, timeoutMs: 60_000, maxBytes });
+const { snapshot, bytes: original, age: cacheAge, etag } = fetched;
+console.log('ZRSZ baseline: ' + JSON.stringify({
+  checkedAt: snapshot.checkedAt, lastUpdatedSources: snapshot.lastUpdatedSources || [],
+  cacheAge: cacheAge || 'not-provided', etag: etag || 'not-provided',
+}));
 assert.ok(Array.isArray(snapshot.jobs) && Array.isArray(snapshot.sources) &&
   Number.isFinite(Date.parse(snapshot.checkedAt)), 'ZRSZ: posnetek nima vseh podatkov');
 const age = Date.now() - Date.parse(snapshot.checkedAt);

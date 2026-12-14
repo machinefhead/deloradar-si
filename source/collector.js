@@ -1,4 +1,5 @@
 import { page } from './page.js';
+import { fetchPublicSnapshot } from './public-snapshot.js';
 import { getZrszJson } from './zrsz.js';
 import { getZrszOfficialHttp } from './zrsz-official-http.js';
 import { fetchCareerjetDataApi } from './careerjet-data-api.js';
@@ -110,10 +111,15 @@ let previousSnapshotPromise;
 async function previousSnapshot() {
   if (!previousSnapshotPromise) previousSnapshotPromise = (async () => {
     try {
-      const response = await fetch(DETAIL_CACHE_URL, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } });
-      if (!response.ok || Number(response.headers.get('content-length')) > 35_000_000) return {};
-      const snapshot = await response.json();
-      return Array.isArray(snapshot?.jobs) && Array.isArray(snapshot?.sources) && Number.isFinite(Date.parse(snapshot.checkedAt)) ? snapshot : {};
+      const fetched = await fetchPublicSnapshot({
+        url: DETAIL_CACHE_URL, timeoutMs: 20_000, maxBytes: 35_000_000,
+      });
+      console.log('DeloRadar: predhodni posnetek ' + JSON.stringify({
+        checkedAt: fetched.snapshot.checkedAt,
+        lastUpdatedSources: fetched.snapshot.lastUpdatedSources || [],
+        cacheAge: fetched.age || 'not-provided',
+      }));
+      return fetched.snapshot;
     } catch (error) {
       console.warn('DeloRadar: predhodni opisi začasno niso dosegljivi: ' + String(error?.message || error));
       return {};
