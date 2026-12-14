@@ -10,8 +10,8 @@ import { fetchPublicSnapshot } from '../source/public-snapshot.js';
 const url = 'https://machinefhead.github.io/deloradar-si/jobs.json';
 const maxBytes = 35_000_000;
 const maxDetails = Number(process.env.ZRSZ_LINKS_LIMIT || '20');
-assert.ok(Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 30,
-  'ZRSZ: ciljna omejitev mora biti med 1 in 30');
+assert.ok(Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 100,
+  'ZRSZ: ciljna omejitev mora biti med 1 in 100');
 const fetched = await fetchPublicSnapshot({ url, timeoutMs: 60_000, maxBytes });
 const { snapshot, bytes: original, age: cacheAge, etag } = fetched;
 console.log('ZRSZ baseline: ' + JSON.stringify({
