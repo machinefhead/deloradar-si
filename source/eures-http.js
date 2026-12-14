@@ -27,19 +27,43 @@ async function readJson(response, maxBytes) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function requestWithRetry(fetchImpl, url, init, maxBytes, wait, retryDelayMs) {
-  // Največ trije ponovni poskusi samo za začasne 5xx. 401/403/429 se ne ponavljajo.
+const TRANSIENT_EURES_NETWORK_CODES = new Set([
+  'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ECONNREFUSED',
+  'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
+]);
+
+function isTransientEuresNetworkError(error) {
+  for (let current = error, depth = 0; current && depth < 4; current = current.cause, depth++) {
+    if (current.name === 'TimeoutError' || TRANSIENT_EURES_NETWORK_CODES.has(current.code)) return true;
+  }
+  return false;
+}
+
+async function requestWithRetry(fetchImpl, url, init, maxBytes, wait, retryDelayMs, timeoutMs) {
+  // Največ trije ponovni poskusi za začasne 5xx ali omrežne prekinitve.
+  // Vsak poskus dobi nov timeout signal; 401/403/429 se ne ponavljajo.
   for (let retry = 0; ; retry++) {
-    const response = await fetchImpl(url, init);
-    if (![500, 502, 503, 504].includes(response.status) || retry >= 3) {
-      return readJson(response, maxBytes);
+    let response;
+    try {
+      response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if ([500, 502, 503, 504].includes(response.status)) {
+        if (retry >= 3) return readJson(response, maxBytes);
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 30_000)
+          : Math.min(retryDelayMs * (2 ** retry), 30_000);
+        try { await response.body?.cancel(); } catch {}
+        await wait(delay);
+        continue;
+      }
+      return await readJson(response, maxBytes);
+    } catch (error) {
+      if (!isTransientEuresNetworkError(error) || retry >= 3) throw error;
+      try { await response?.body?.cancel(); } catch {}
+      await wait(Math.min(retryDelayMs * (2 ** retry), 30_000));
     }
-    const retryAfter = Number(response.headers.get('retry-after'));
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 30_000)
-      : Math.min(retryDelayMs * (2 ** retry), 30_000);
-    try { await response.body?.cancel(); } catch {}
-    await wait(delay);
   }
 }
 
@@ -71,10 +95,10 @@ export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
   let totalReported = null;
   for (let page = startPage; page < startPage + pages; page++) {
     const payload = await requestWithRetry(fetchImpl, SEARCH_URL, {
-      method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+      method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify(searchBody(page, pageSize, sessionId)),
-    }, 3_000_000, wait, retryDelayMs);
+    }, 3_000_000, wait, retryDelayMs, timeoutMs);
     if (!Number.isInteger(payload.numberRecords) || !Array.isArray(payload.jvs)) throw Error('EURES: nepopoln seznam');
     totalReported = payload.numberRecords;
     searchResults.push(...payload.jvs);
@@ -91,8 +115,8 @@ export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
       try {
         const url = API + '/jv/id/' + encodeURIComponent(item.id) + '?requestLang=sl';
         const data = await requestWithRetry(fetchImpl, url, {
-          method: 'GET', signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' },
-        }, 500_000, wait, retryDelayMs);
+          method: 'GET', headers: { accept: 'application/json' },
+        }, 500_000, wait, retryDelayMs, timeoutMs);
         if (data.id !== item.id) throw Error('EURES: ID se ne ujema');
         // Samo izvorni identifikatorji, brez opisa in kontaktnih podatkov.
         details.push({ id: data.id, source: data.source,
