@@ -23,8 +23,8 @@ const maxDetails = Number(process.env.MJOB_NEW_LIMIT || 12);
 const manpowerMaxDetails = Number(process.env.MANPOWER_NEW_LIMIT || 80);
 assert.ok(source !== 'manpower' || (Number.isInteger(manpowerMaxDetails) && manpowerMaxDetails >= 1 && manpowerMaxDetails <= 80),
   'Manpower: na en zagon dovoli največ 80 podrobnosti');
-assert.ok(source !== 'mjob' || (Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 50),
-  'Mjob: na en zagon dovoli največ 50 podrobnosti');
+assert.ok(source !== 'mjob' || (Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 80),
+  'Mjob: na en zagon dovoli največ 80 podrobnosti');
 const fixtureIndex = process.argv.indexOf('--fixture');
 let bytes;
 if (fixtureIndex >= 0) {
