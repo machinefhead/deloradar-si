@@ -64,7 +64,7 @@ assert.match(modernParsed.responsibilities, /Vzdrževanje strežnikov/);
 assert.match(modernParsed.requirements, /poznavanje Linuxa/);
 assert.match(modernParsed.benefits, /Fleksibilen delovni čas/);
 assert.match(modernParsed.experience, /3-5 let delovnih izkušenj/);
-assert.equal(modernParsed.date, '2026-11-20T00:00:00.000Z');
+assert.equal(modernParsed.date, undefined, 'JSON-LD datePosted ne sme prepisati datuma iz seznama');
 assert.doesNotMatch(JSON.stringify(modernParsed), /oseba@example\.com|040 123 456/,
   'Novi parser ne sme zajeti podatkov iz prijavnega obrazca');
 
@@ -100,6 +100,16 @@ assert.equal(cached.length, 2);
 assert.equal(requested.length, 2, 'Nespremenjenih opisov ne prenašamo znova');
 assert.deepEqual(cachedProgress, { attempted: 0, updated: 0, cached: 2, failed: 0,
   deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} });
+
+const dateOnlyCache = live.map(job => ({
+  ...job, date: job.date ? String(job.date).slice(0, 10) : job.date,
+}));
+let dateOnlyProgress;
+await getManpower({ fetchImpl, now: now + 2 * 86_400_000, previous: dateOnlyCache,
+  maxDetails: 2, onProgress: progress => { dateOnlyProgress = progress; } });
+assert.equal(dateOnlyProgress.attempted, 0,
+  'Datum YYYY-MM-DD in ISO datum istega dne morata ohraniti predpomnjene podrobnosti');
+assert.equal(dateOnlyProgress.cached, 2);
 
 let failedProgress;
 const failedFetch = async url => {
