@@ -21,8 +21,8 @@ const safeDetail = failureDetail(new Error(
   'HTTP 503 from https://example.org/api?token=private123 and mail@example.com',
   { cause: new Error('Bearer private-token') }));
 assert.match(safeDetail,/HTTP 503/);
-assert.match(safeDetail,/https:\\/\\/example\\.org\\/api/);
-assert.doesNotMatch(safeDetail,/private123|private-token|mail@example\\.com/);
+assert.match(safeDetail,/https:\/\/example\.org\/api/);
+assert.doesNotMatch(safeDetail,/private123|private-token|mail@example\.com/);
 const progress={attempted:1,updated:1,cached:0,failed:0,deferred:0,remaining:2,accessLimited:false};
 Object.defineProperty(results[0].value,'captureProgress',{value:progress,enumerable:false});
 const then='2026-11-27T01:02:27Z',now='2026-12-02T12:00:00Z';
