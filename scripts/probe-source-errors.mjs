@@ -6,6 +6,7 @@ const candidates = [
   { id: 'agadoSecondary', url: 'https://www.agado.si/Jobs/HomeSearch' },
   { id: 'agadoLanding', url: 'https://www.agado.si/iskalci' },
   { id: 't2', url: 'https://www.t-2.net/seznam-prostih-delovnih-mest' },
+  { id: 't2Detail', url: 'https://www.t-2.net/prosto-delovno-mesto-inzenirka-za-it-sisteme-mz-0326' },
 ];
 for (const item of candidates) {
   const started = Date.now();
