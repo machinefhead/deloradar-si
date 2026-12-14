@@ -144,7 +144,7 @@ export function mergeNovartisSnapshot(baseline, result, now = new Date().toISOSt
 export function mergeTrenkwalderSnapshot(baseline, result, now = new Date().toISOString()) {
   return mergeSourceSnapshot(baseline, result, {
     id: 'trenkwalder', name: TRENKWALDER_SOURCE, url: TRENKWALDER_URL,
-    allowMissingLocation: true, allowMissingDescription: true,
+    plannedNames: [], allowMissingLocation: true, allowMissingDescription: true,
     validate(job) {
       try {
         const url = new URL(job.url);
