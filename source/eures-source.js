@@ -25,17 +25,19 @@ async function json(response, limit = 3_000_000) {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function requestEuresJson(fetchImpl, url, init, limit, wait, retryDelayMs) {
-  let response = await fetchImpl(url, init);
-  // Ponovi samo začasne napake strežnika. 401/403/429 se nikoli ne obidejo.
-  if ([500, 502, 503, 504].includes(response.status)) {
+  // Največ trije ponovni poskusi samo za začasne 5xx. 401/403/429 se ne ponavljajo.
+  for (let retry = 0; ; retry++) {
+    const response = await fetchImpl(url, init);
+    if (![500, 502, 503, 504].includes(response.status) || retry >= 3) {
+      return json(response, limit);
+    }
     const retryAfter = Number(response.headers.get('retry-after'));
     const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 30_000) : retryDelayMs;
+      ? Math.min(retryAfter * 1000, 30_000)
+      : Math.min(retryDelayMs * (2 ** retry), 30_000);
     try { await response.body?.cancel(); } catch {}
     await wait(delay);
-    response = await fetchImpl(url, init);
   }
-  return json(response, limit);
 }
 
 export function euresSourceHint(id) {

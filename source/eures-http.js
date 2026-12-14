@@ -25,17 +25,22 @@ async function readJson(response, maxBytes) {
   return JSON.parse(text);
 }
 
-async function requestWithRetry(fetchImpl, url, init, maxBytes) {
-  // Le en umirjen ponovni poskus pri začasni nedosegljivosti storitve.
-  let response = await fetchImpl(url, init);
-  if ([500, 502, 503, 504].includes(response.status)) {
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function requestWithRetry(fetchImpl, url, init, maxBytes, wait, retryDelayMs) {
+  // Največ trije ponovni poskusi samo za začasne 5xx. 401/403/429 se ne ponavljajo.
+  for (let retry = 0; ; retry++) {
+    const response = await fetchImpl(url, init);
+    if (![500, 502, 503, 504].includes(response.status) || retry >= 3) {
+      return readJson(response, maxBytes);
+    }
     const retryAfter = Number(response.headers.get('retry-after'));
-    const wait = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 30_000) : 5_000;
-    await new Promise(resolve => setTimeout(resolve, wait));
-    response = await fetchImpl(url, init);
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 30_000)
+      : Math.min(retryDelayMs * (2 ** retry), 30_000);
+    try { await response.body?.cancel(); } catch {}
+    await wait(delay);
   }
-  return readJson(response, maxBytes);
 }
 
 function possibleZrszId(record) {
@@ -48,12 +53,15 @@ function possibleZrszId(record) {
 export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
   const { fetchImpl = fetch, pages = 1, startPage = 1, pageSize = 20, detailLimit = 20,
     excludeEuresIds = [],
-    concurrency = 2, pauseMs = 250, timeoutMs = 30_000 } = options;
+    concurrency = 2, pauseMs = 250, timeoutMs = 30_000,
+    retryDelayMs = 5000, wait = sleep } = options;
   if (![pages, startPage, pageSize, detailLimit, concurrency, pauseMs, timeoutMs].every(Number.isInteger) ||
       pages < 1 || pages > 5 || pageSize < 1 || pageSize > 50 ||
       startPage < 1 || startPage > 100 ||
     detailLimit < 0 || detailLimit > 250 || concurrency < 1 || concurrency > 3 ||
-      pauseMs < 0 || pauseMs > 30_000 || timeoutMs < 100 || timeoutMs > 60_000) {
+      pauseMs < 0 || pauseMs > 30_000 || timeoutMs < 100 || timeoutMs > 60_000 ||
+      !Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 30_000 ||
+      typeof wait !== 'function') {
     throw Error('EURES: neveljavne omejitve poizvedb');
   }
   if (!Array.isArray(excludeEuresIds)) throw Error('EURES: nepravilni že preverjeni ID-ji');
@@ -66,7 +74,7 @@ export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify(searchBody(page, pageSize, sessionId)),
-    }, 3_000_000);
+    }, 3_000_000, wait, retryDelayMs);
     if (!Number.isInteger(payload.numberRecords) || !Array.isArray(payload.jvs)) throw Error('EURES: nepopoln seznam');
     totalReported = payload.numberRecords;
     searchResults.push(...payload.jvs);
@@ -84,7 +92,7 @@ export async function fetchEuresZrszMatches(zrszJobs, options = {}) {
         const url = API + '/jv/id/' + encodeURIComponent(item.id) + '?requestLang=sl';
         const data = await requestWithRetry(fetchImpl, url, {
           method: 'GET', signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' },
-        }, 500_000);
+        }, 500_000, wait, retryDelayMs);
         if (data.id !== item.id) throw Error('EURES: ID se ne ujema');
         // Samo izvorni identifikatorji, brez opisa in kontaktnih podatkov.
         details.push({ id: data.id, source: data.source,
