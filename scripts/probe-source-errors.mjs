@@ -60,38 +60,51 @@ for (const item of candidates) {
   }
 }
 
-// En sam javni EURES iskalni zahtevek preveri HTTP status in JSON-strukturo.
-// Ne zahteva podrobnosti posameznih oglasov in ne uporablja prijave.
-try {
+// Omejen EURES preizkus treh zaporednih strani pri produkcijski velikosti 50.
+// Uporablja en sessionId; ne bere podrobnosti posameznih oglasov.
+const euresUrl = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
+const euresSessionId = 'deloradar-probe-' + Date.now();
+for (const page of [1, 2, 3]) {
   const started = Date.now();
-  const url = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
-  const response = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(20000),
-    headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      page: 1, resultsPerPage: 5, sortSearch: 'MOST_RECENT', keywords: [],
+  let response;
+  try {
+    const body = {
+      page, resultsPerPage: 50, sortSearch: 'MOST_RECENT', keywords: [],
       publicationPeriod: null, locationCodes: ['si'], occupationUris: [], skillUris: [],
       requiredExperienceCodes: [], positionScheduleCodes: [], sectorCodes: [],
       educationAndQualificationLevelCodes: [], positionOfferingCodes: [], euresFlagCodes: [],
       otherBenefitsCodes: [], requiredLanguages: [], minNumberPost: null,
-      sessionId: 'deloradar-probe-' + Date.now(), userPreferredLanguage: null, requestLanguage: 'sl',
-    }),
-  });
-  const data = { id: 'euresSearch', status: response.status,
-    durationMs: Date.now()-started,
-    type: String(response.headers.get('content-type')||'').slice(0,100) };
-  if (response.status === 200 && data.type.includes('json')) {
-    const raw = await response.text();
-    if (Buffer.byteLength(raw) > 1000000) throw Error('EURES: prevelik diagnostični odgovor');
-    const payload = JSON.parse(raw);
-    data.numberRecords = Number.isInteger(payload.numberRecords) ? payload.numberRecords : null;
-    data.jvsCount = Array.isArray(payload.jvs) ? payload.jvs.length : null;
-    data.validShape = Number.isInteger(payload.numberRecords) && Array.isArray(payload.jvs);
-    data.firstHitKeys = Object.keys(payload.jvs?.[0] || {}).slice(0, 24);
-  } else {
-    data.responseKind = data.type.includes('html') ? 'html-error-or-challenge' : 'non-json-error';
+      sessionId: euresSessionId, userPreferredLanguage: null, requestLanguage: 'sl',
+    };
+    response = await fetch(euresUrl, { method: 'POST', signal: AbortSignal.timeout(25000),
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify(body) });
+    if ([500, 502, 503, 504].includes(response.status)) {
+      try { await response.body?.cancel(); } catch {}
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      response = await fetch(euresUrl, { method: 'POST', signal: AbortSignal.timeout(25000),
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(body) });
+    }
+    const data = { id: 'euresSearch', page, status: response.status,
+      durationMs: Date.now()-started,
+      type: String(response.headers.get('content-type')||'').slice(0,100) };
+    if (response.status === 200 && data.type.includes('json')) {
+      const raw = await response.text();
+      if (Buffer.byteLength(raw) > 3000000) throw Error('EURES: prevelik diagnostični odgovor');
+      const payload = JSON.parse(raw);
+      data.numberRecords = Number.isInteger(payload.numberRecords) ? payload.numberRecords : null;
+      data.jvsCount = Array.isArray(payload.jvs) ? payload.jvs.length : null;
+      data.validShape = Number.isInteger(payload.numberRecords) && Array.isArray(payload.jvs);
+      data.firstHitKeys = Object.keys(payload.jvs?.[0] || {}).slice(0, 24);
+    } else {
+      data.responseKind = data.type.includes('html') ? 'html-error-or-challenge' : 'non-json-error';
+    }
+    console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify(data));
+    if (response.status !== 200) break;
+  } catch(error) {
+    console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify({
+      id:'euresSearch', page, error:String(error?.message||error).slice(0,160) }));
+    break;
   }
-  console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify(data));
-} catch(error) {
-  console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify({
-    id:'euresSearch', error:String(error?.message||error).slice(0,160) }));
 }
