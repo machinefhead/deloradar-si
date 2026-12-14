@@ -114,8 +114,8 @@ for (const page of [19, 20]) await probeEuresPage(page, 25, page25Session);
 
 // Manpower: omejeno preverjanje treh javnih podrobnosti iz prve strani seznama.
 // Izpisuje samo status, označevalce strukture in uspešnost parserja; ne izpisuje opisov ali kontaktov.
+const manpowerStarted = Date.now();
 try {
-  const started = Date.now();
   const listUrl = 'https://www.manpower.si/sl/delovna-mesta?page=0';
   const listResponse = await fetch(listUrl, {
     headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
@@ -173,7 +173,7 @@ try {
 } catch (error) {
   console.log('DELOLADAR_MANPOWER_PROBE ' + JSON.stringify({
     id: 'manpowerList', error: String(error?.message || error).slice(0, 140),
-    durationMs: Date.now() - started,
+    durationMs: Date.now() - manpowerStarted,
   }));
 }
 
