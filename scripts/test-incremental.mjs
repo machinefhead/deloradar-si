@@ -187,17 +187,38 @@ const trenkwalderJob = {
   description: 'Delo v proizvodnji', requirements: 'Natančnost in zanesljivost',
   url: 'https://si.trenkwalder.com/jobs/a0t123456789012',
 };
+const trenkwalderOldJob = { ...trenkwalderJob,
+  id: 'trenkwalder:https://si.trenkwalder.com/jobs/a0t123456789013',
+  url: 'https://si.trenkwalder.com/jobs/a0t123456789013',
+  title: 'Stari oglas Trenkwalder', description: 'Stari opis',
+};
+const trenkwalderOldSource = {
+  id: 'trenkwalder', name: TRENKWALDER_SOURCE, url: TRENKWALDER_URL,
+  status: 'stale', count: 1, failureKind: 'network',
+  captureStats: { runs: 2, successes: 1, failures: 1, retries: 1,
+    consecutiveFailures: 1, consecutiveEmpty: 0 },
+};
 const trenkwalderBase = { ...novartisMerged,
+  jobs: [...novartisMerged.jobs, trenkwalderOldJob],
+  sources: [...novartisMerged.sources, trenkwalderOldSource],
   planned: [...novartisMerged.planned, { name: TRENKWALDER_SOURCE }] };
 const trenkwalderMerged = mergeTrenkwalderSnapshot(trenkwalderBase,
   { jobs: [trenkwalderJob], progress: { checked: 1, total: 1, pending: false } },
   '2026-12-03T10:00:00Z');
+assert.equal(trenkwalderMerged.jobs.filter(job => job.source === TRENKWALDER_SOURCE).length, 1,
+  'Ciljna osvežitev zamenja stare oglase vira, ne dodaja dvojnikov');
 assert.equal(trenkwalderMerged.jobs.length, novartisMerged.jobs.length + 1);
-assert.equal(trenkwalderMerged.sources.find(s => s.id === 'trenkwalder').url, TRENKWALDER_URL);
+const trenkwalderSource = trenkwalderMerged.sources.find(s => s.id === 'trenkwalder');
+assert.equal(trenkwalderSource.url, TRENKWALDER_URL);
+assert.equal(trenkwalderSource.status, 'live');
+assert.equal(trenkwalderSource.captureStats.runs, 3);
+assert.equal(trenkwalderSource.captureStats.successes, 2);
+assert.equal(trenkwalderSource.captureStats.failures, 1);
+assert.equal(trenkwalderSource.captureStats.consecutiveFailures, 0);
 assert.deepEqual(trenkwalderMerged.lastUpdatedSources, ['trenkwalder']);
 assert.equal(trenkwalderMerged.lastFullCheckedAt, novartisMerged.lastFullCheckedAt);
 assert.equal(trenkwalderMerged.planned.some(p => p.name === TRENKWALDER_SOURCE), false);
-assert.deepEqual(trenkwalderMerged.jobs.slice(0, -1), novartisMerged.jobs);
+assert.deepEqual(trenkwalderMerged.jobs.filter(job => job.source !== TRENKWALDER_SOURCE), novartisMerged.jobs);
 assert.throws(() => mergeTrenkwalderSnapshot(trenkwalderBase,
   { jobs: [{ ...trenkwalderJob, url: 'https://evil.example/jobs/a0t123456789012' }],
     progress: { checked: 1, total: 1, pending: false } }), /neveljaven/);
