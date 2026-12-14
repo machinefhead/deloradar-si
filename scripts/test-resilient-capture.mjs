@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { collectWithRetry, mergeFullCapture, failureKind, auditSourceOverlap } from '../source/resilient-capture.js';
+import { collectWithRetry, mergeFullCapture, failureKind, failureDetail, auditSourceOverlap } from '../source/resilient-capture.js';
 const sources = ['large','temporary','blocked','rate','missing','empty'].map(id=>({id,name:id,url:'https://example.org/'+id}));
 const job = (source,id,url='https://example.org/'+id) => ({id,source,title:'Delovno mesto '+id,url});
 const attempts = Object.fromEntries(sources.map(s=>[s.id,0]));
@@ -17,6 +17,12 @@ assert.deepEqual(attempts,{large:1,temporary:2,blocked:1,rate:1,missing:2,empty:
 assert.ok(order.indexOf('temporary:2')>order.indexOf('empty:1'));
 assert.deepEqual(waits,[3000,1500]);
 assert.equal(failureKind(new Error('fetch failed',{cause:{status:403}})),'access-denied');
+const safeDetail = failureDetail(new Error(
+  'HTTP 503 from https://example.org/api?token=private123 and mail@example.com',
+  { cause: new Error('Bearer private-token') }));
+assert.match(safeDetail,/HTTP 503/);
+assert.match(safeDetail,/https:\\/\\/example\\.org\\/api/);
+assert.doesNotMatch(safeDetail,/private123|private-token|mail@example\\.com/);
 const progress={attempted:1,updated:1,cached:0,failed:0,deferred:0,remaining:2,accessLimited:false};
 Object.defineProperty(results[0].value,'captureProgress',{value:progress,enumerable:false});
 const then='2026-11-27T01:02:27Z',now='2026-12-02T12:00:00Z';
