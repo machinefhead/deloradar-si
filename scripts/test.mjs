@@ -61,6 +61,8 @@ assert.match(page, /zrszSource\.zrszLinks/,
   'Ciljni ZRSZ preverjanja morajo biti vidna v podrobnostih zajema');
 assert.match(page, /ZRSZ neposredne povezave/,
   'Zadnja ciljna sprememba mora biti pravilno poimenovana v stanju posnetka');
+assert.match(page, /novartisSource\.novartis/,
+  'Podrobnosti zajema morajo prikazati podvojene in neprepoznane Novartis vrstice');
 assert.ok(page.indexOf('id="sourceInsights"') > page.indexOf('id="jobRows"'),
   'Podrobnosti so pod tabelo in ne znotraj ozke stranske vrstice');
 import { planAdeccoIncremental } from '../source/collector.js';
