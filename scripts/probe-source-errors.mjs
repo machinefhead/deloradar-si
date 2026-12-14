@@ -73,7 +73,8 @@ for (const item of candidates) {
 // Novartis: primerjaj surovo število vrstic z rezultatom parserja in izpiši le vrstice,
 // ki jih parser ni sprejel. Brez odpiranja podrobnosti ali izpisa opisov.
 const novartisProbe = [];
-for (let page = 0; page < 6; page++) {
+const novartisSeenIds = new Map();
+for (let page = 0; page < 8; page++) {
   const started = Date.now();
   try {
     const response = await fetch(novartisPageUrl(page), {
@@ -110,6 +111,16 @@ for (let page = 0; page < 6; page++) {
       data.parsedItems = parsed.items.length;
       data.reportedTotal = parsed.total;
       data.reportedPages = parsed.pages;
+      data.ids = diagnostics.map(item => item.id).filter(Boolean);
+      data.duplicateIds = [];
+      for (const id of data.ids) {
+        if (novartisSeenIds.has(id)) data.duplicateIds.push({ id, firstPage: novartisSeenIds.get(id) });
+        else novartisSeenIds.set(id, page);
+      }
+      if (page === 0) {
+        data.pagerLinks = [...html.matchAll(/href=[\"']([^\"']*[?&]page=\\d+[^\"']*)[\"']/gi)]
+          .map(match => match[1].slice(0, 220)).slice(0, 20);
+      }
       data.unparsedRows = diagnostics.filter(item => !item.accepted).slice(0, 5);
     }
     novartisProbe.push(data);
@@ -120,7 +131,9 @@ for (let page = 0; page < 6; page++) {
   }
   await new Promise(resolve => setTimeout(resolve, 250));
 }
-console.log('DELOLADAR_NOVARTIS_LISTING_PROBE ' + JSON.stringify(novartisProbe));
+console.log('DELOLADAR_NOVARTIS_LISTING_PROBE ' + JSON.stringify({
+  pages: novartisProbe, uniqueIds: novartisSeenIds.size,
+}));
 
 // Preveri stran 11 in isti podatkovni razpon kot stran 10,
 // razdeljen na dve manjši strani po 25. Brez pridobivanja podrobnosti oglasov.
