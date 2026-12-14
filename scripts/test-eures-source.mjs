@@ -264,6 +264,29 @@ assert.equal(retrySearchCalls, 4);
 assert.deepEqual(retryWaits, [1234, 2468, 4936]);
 assert.equal(retrySearch.stats.searchHits, 1);
 
+// Časovna prekoračitev iskanja se ponovi z novim AbortSignal in omejenim premorom.
+let timeoutSearchCalls = 0;
+const timeoutWaits = [];
+const timeoutSignals = [];
+await fetchEuresAdditional({
+  pages: 1, pageSize: 1, maxDetails: 0, searchConcurrency: 1, pauseMs: 0,
+  retryDelayMs: 1234, wait: async ms => timeoutWaits.push(ms), now: scanNow,
+  fetchImpl: async (_url, options) => {
+    timeoutSearchCalls++;
+    timeoutSignals.push(options.signal);
+    if (timeoutSearchCalls === 1) {
+      throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+    }
+    return new Response(JSON.stringify({ numberRecords: 1, jvs: [searchBatch[0]] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  },
+});
+assert.equal(timeoutSearchCalls, 2);
+assert.deepEqual(timeoutWaits, [1234]);
+assert.notEqual(timeoutSignals[0], timeoutSignals[1], 'Vsak ponovni poskus mora dobiti nov timeout signal');
+assert.equal(timeoutSignals[1].aborted, false);
+
 // Omejitve dostopa in 429 se ne ponavljajo.
 let rateLimitedCalls = 0;
 await assert.rejects(fetchEuresAdditional({

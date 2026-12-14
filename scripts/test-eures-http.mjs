@@ -53,4 +53,26 @@ await fetchEuresZrszMatches(jobs, { detailLimit: 0, pageSize: 2, pauseMs: 0,
 });
 assert.equal(transientCalls, 4);
 assert.deepEqual(transientWaits, [100, 200, 400]);
+
+let timeoutCalls = 0;
+const timeoutWaits = [];
+const timeoutSignals = [];
+await fetchEuresZrszMatches(jobs, { detailLimit: 0, pauseMs: 0, timeoutMs: 2000,
+  retryDelayMs: 321, wait: async ms => timeoutWaits.push(ms),
+  fetchImpl: async (_url, options) => {
+    timeoutCalls++;
+    timeoutSignals.push(options.signal);
+    if (timeoutCalls === 1) {
+      throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+    }
+    return new Response(JSON.stringify({ numberRecords: 0, jvs: [] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  },
+});
+assert.equal(timeoutCalls, 2);
+assert.deepEqual(timeoutWaits, [321]);
+assert.notEqual(timeoutSignals[0], timeoutSignals[1], 'Vsak ponovni poskus mora dobiti nov timeout signal');
+assert.equal(timeoutSignals[1].aborted, false);
+
 console.log('OK: EURES HTTP iskanje, zahtevana polja, slovenski filter, podrobnosti in predpomnjenje');
