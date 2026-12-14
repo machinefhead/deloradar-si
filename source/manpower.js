@@ -237,7 +237,7 @@ export async function getManpower({ fetchImpl = fetch, previous = [], maxPages =
     remaining: pending.length - enriched, accessLimited, failuresByKind,
   };
   try { onProgress?.(progress); } catch {}
-  console.log(\`Manpower HTTP: \${jobs.length} oglasov, \${attempted} zahtev za podrobnosti, \` +
-    \`\${enriched} dopolnjenih, \${progress.cached} iz predpomnilnika, \${failed} napak.\`);
+  console.log(`Manpower HTTP: ${jobs.length} oglasov, ${attempted} zahtev za podrobnosti, ` +
+    `${enriched} dopolnjenih, ${progress.cached} iz predpomnilnika, ${failed} napak.`);
   return merged;
 }
