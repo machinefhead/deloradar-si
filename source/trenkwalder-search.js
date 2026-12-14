@@ -82,7 +82,7 @@ export async function getPublicTrenkwalder({ fetchImpl = fetch } = {}) {
   const client = await request(scriptUrl.href);
   // V njihovi javni JS kodi sta dva različno omejena ključa. Uporabimo
   // prvega za iskanje (search-only), ne analitičnega ključa.
-  const searchKey = client.match(/em\("02IH9HMLGA","([a-f\d]{32})"\)/i)?.[1];
+  const searchKey = client.match(/(?:em|init|algoliasearch|createSearchClient)\s*\(\s*["']02IH9HMLGA["']\s*,\s*["']([a-f\d]{32})["']\s*\)/i)?.[1];
   if (!searchKey) throw Error('Trenkwalder: javni iskalni ključ ni dosegljiv');
   const all = [];
   let total = 0;
