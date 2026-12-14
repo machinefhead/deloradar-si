@@ -566,7 +566,7 @@ export const page = String.raw`<!doctype html>
         var validGroups=Array.from(groupCounts.values()).filter(function(size){return size>=2});
         var groupedRecords=validGroups.reduce(function(sum,size){return sum+size},0);
         var partialDescriptions=jobs.filter(function(job){return job.descriptionIsPartial===true}).length;
-        var targetNames=targetIds.map(function(id){var found=sources.find(function(src){return src.id===id});return found?found.name:id});
+        var targetNames=targetIds.map(function(id){if(id==='zrsz-links')return 'ZRSZ neposredne povezave';var found=sources.find(function(src){return src.id===id});return found?found.name:id});
         var firstSummary=mode==='incremental'
           ?'Ciljni zajem: '+(targetNames.length?targetNames.map(safe).join(', '):'vir ni zabeležen')
           :'Celotni zajem';
@@ -649,6 +649,13 @@ export const page = String.raw`<!doctype html>
         if(zrszSource&&zrszJobs.length)insights.push('<p><strong>ZRSZ:</strong> Neposredne povezave ZRSZ: '+zrszDirect+' / '+zrszJobs.length+
           (zrszSource.zrsz&&Number.isInteger(zrszSource.zrsz.searchCount)?' · uradni iskalnik: '+zrszSource.zrsz.searchCount+' (dnevni JSON: '+zrszSource.zrsz.dailyCount+')':'')+
           ' · ostali: opis v DeloRadarju in iskanje ZRSZ.</p>');
+        if(zrszSource&&zrszSource.zrszLinks){
+          var zp=zrszSource.zrszLinks;
+          insights.push('<p><strong>ZRSZ preverjanje povezav:</strong> zadnji paket '+showCount(zp.attempted)+
+            ' · '+showCount(zp.confirmed)+' potrjenih · '+showCount(zp.mismatched)+' neskladnih · '+
+            showCount(zp.pendingAfter)+' kandidatov še čaka · '+showCount(zp.noCandidate)+' brez kandidata · '+
+            safe(formatTime(zp.lastCheckedAt))+'.</p>');
+        }
         var linkedinSource=sources.find(function(s){return s.id==='linkedin'&&s.status==='live'&&s.scanProgress});
         if(linkedinSource)insights.push('<p><strong>LinkedIn:</strong> '+linkedinSource.count+' preverjenih oglasov · pregledanih '+linkedinSource.scanProgress.checked+' od '+linkedinSource.scanProgress.total+' javnih kandidatov · '+(linkedinSource.scanProgress.pending?'pregled se nadaljuje postopno':'trenutno objavljeni kandidati so pregledani')+' · brez zahtevkov na LinkedIn.</p>');
         var mjobSource=sources.find(function(s){return s.id==='mjob'&&s.status==='live'&&s.mjob});

@@ -11,12 +11,15 @@ function differences(before, after) {
   return [...keys].filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
 }
 
-export function mergeZrszVerifiedSnapshot(snapshot, verifiedJobs) {
+export function mergeZrszVerifiedSnapshot(
+  snapshot, verifiedJobs, verificationStats = {}, now = new Date().toISOString(),
+) {
   assert.ok(snapshot && Array.isArray(snapshot.jobs) && snapshot.jobs.length > 0 &&
     Array.isArray(snapshot.sources) && Array.isArray(snapshot.planned) &&
     Number.isFinite(Date.parse(snapshot.checkedAt)), 'ZRSZ: javni posnetek je neveljaven');
   assert.ok(Array.isArray(verifiedJobs) && verifiedJobs.length === snapshot.jobs.length,
     'ZRSZ: preverjanje je spremenilo število oglasov');
+  assert.ok(Number.isFinite(Date.parse(now)), 'ZRSZ: čas preverjanja ni veljaven');
 
   let confirmed = 0, rejected = 0, changed = 0;
   const jobs = snapshot.jobs.map((before, index) => {
@@ -52,5 +55,35 @@ export function mergeZrszVerifiedSnapshot(snapshot, verifiedJobs) {
     changed++;
     return after;
   });
-  return { data: { ...snapshot, jobs }, stats: { confirmed, rejected, changed } };
+
+  const zrszJobs = jobs.filter(job => job.source === ZRSZ);
+  const totalConfirmed = zrszJobs.filter(job => job.zrszIdStatus === 'confirmed-detail').length;
+  const pendingAfter = zrszJobs.filter(job =>
+    job.zrszIdStatus === 'matched-listing-pending-detail').length;
+  const totalMismatched = zrszJobs.filter(job => job.zrszIdStatus === 'mismatch-detail').length;
+  const noCandidate = zrszJobs.filter(job => !String(job.zrszIdCandidate || '').trim()).length;
+  const zrszLinks = {
+    lastCheckedAt: now,
+    attempted: Number.isInteger(verificationStats.attempted)
+      ? verificationStats.attempted : confirmed + rejected,
+    confirmed, mismatched: rejected,
+    errors: Number(verificationStats.errors || 0),
+    pendingBefore: Number.isInteger(verificationStats.pendingJobs) ? verificationStats.pendingJobs :
+      (Number.isInteger(verificationStats.pending) ? verificationStats.pending : null),
+    pendingAfter, totalConfirmed, totalPending: pendingAfter,
+    totalMismatched, noCandidate, totalJobs: zrszJobs.length,
+    urgentSelected: Number(verificationStats.urgentSelected || 0),
+    regularSelected: Number(verificationStats.regularSelected || 0),
+  };
+  const sources = snapshot.sources.map(source =>
+    source.id === 'zrsz' ? { ...source, zrszLinks } : source);
+  const data = {
+    ...snapshot, jobs, sources, checkedAt: now,
+    captureMode: 'incremental', lastUpdatedSources: ['zrsz-links'],
+    captureSummary: {
+      mode: 'zrsz-links', total: 1, successful: 1, failed: 0,
+      retainedJobs: 0, freshJobs: 0, verifiedLinks: confirmed, mismatchedLinks: rejected,
+    },
+  };
+  return { data, stats: { confirmed, rejected, changed } };
 }

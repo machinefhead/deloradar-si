@@ -57,6 +57,10 @@ assert.doesNotMatch(page, /Povezujem se s portali|Pozor: .*zadnji zajem ni uspel
   'Stran ne sme zavajajoče navajati povezovanja z vsemi portali ali vsiljevati opozorila');
 assert.match(page, /class="sourceinsights capture-details" id="sourceInsights"/,
   'Podrobnosti zajema imajo lasten širok razdelek');
+assert.match(page, /zrszSource\.zrszLinks/,
+  'Ciljni ZRSZ preverjanja morajo biti vidna v podrobnostih zajema');
+assert.match(page, /ZRSZ neposredne povezave/,
+  'Zadnja ciljna sprememba mora biti pravilno poimenovana v stanju posnetka');
 assert.ok(page.indexOf('id="sourceInsights"') > page.indexOf('id="jobRows"'),
   'Podrobnosti so pod tabelo in ne znotraj ozke stranske vrstice');
 import { planAdeccoIncremental } from '../source/collector.js';
