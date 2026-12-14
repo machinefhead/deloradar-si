@@ -5,7 +5,7 @@ Osebni pregled slovenskih zaposlitvenih oglasov: [odpri DeloRadar na GitHub Page
 ## Obratovanje in urnik (4. december 2026)
 
 - Osrednji namen: čim več aktualnih slovenskih razpisov z vsemi izvirno objavljenimi podatki na 12 ur; manjkajočih vrednosti ne ugibamo.
-- Diagnostika javnih virov 14. 12. 2026: Novartisovih šest uradnih strani je vrnilo 57 vrstic, parser je prepoznal vseh 57; sledi ciljni uvoz samo tega vira. Agado vrača zaščitni izziv, T-2 vrača HTTP 403, EURES-ove preverjene testne strani pa vračajo veljaven JSON.
+- Diagnostika javnih virov 14. 12. 2026: Novartis je zaradi prekrivanja strani najprej vrnil 55 različnih ID-jev; rezervno združevanje obeh javnih vrstnih redov je pri ciljnem uvozu potrdilo 61 oglasov. Agado vrača zaščitni izziv ali ECONNRESET, T-2 vrača HTTP 403, EURES pa ob veljavnem JSON-u občasno HTTP 502 oziroma timeout; sledi ponovni ciljni zajem po uvedenih ponovitvah.
 - Glavni časovni sprožilec v `.github/workflows/pages.yml` je 05:23 in 17:23 UTC, rezervni 05:47 in 17:47 UTC. GitHub Actions `schedule` lahko zamuja ali izpusti posamezne dogodke; zgolj vpis `cron` ni zagotovilo izvedbe.
 - Varovalka prebere čas zadnjega **celotnega** zajema v javnem `jobs.json` in prepreči ponovitev, če je bil izveden pred manj kot devetimi urami. Ne štejejo samo objave videza in ciljni uvozi.
 - Pregled dne 4. 12. 2026 je potrdil celotni samodejni zajem, začet ob 06:09 UTC in objavljen z 11.556 oglasi; dogodek ob 14:06 UTC je zaradi varovalke preskočil podvojeni zajem. Zadnji starejši evidentirani urniški dogodek je iz 30. 11. 2026. **Vzrok za manjkajoče dogodke vmes ni potrjen.**
