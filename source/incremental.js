@@ -118,6 +118,24 @@ export function mergeManpowerSnapshot(baseline, result, now = new Date().toISOSt
   }, now);
 }
 
+export function mergeOptiusSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, {
+    id: 'optius', name: 'Optius',
+    url: 'https://www.optius.com/iskalci/prosta-delovna-mesta/',
+    plannedNames: [], detailProgress: true, allowMissingLocation: true,
+    validate(job) {
+      try {
+        const url = new URL(job.url);
+        return job.id === 'optius:' + job.url &&
+          url.protocol === 'https:' && url.origin === 'https://www.optius.com' &&
+          url.pathname.length > 1 && !url.hash;
+      } catch {
+        return false;
+      }
+    },
+  }, now);
+}
+
 export function mergeKrkaSnapshot(baseline, result, now = new Date().toISOString()) {
   return mergeSourceSnapshot(baseline, result, { id: 'krka', name: KRKA_SOURCE, url: KRKA_URL,
     plannedNames: ['Krka'], validate: job => /^krka:\d{3,9}$/.test(job.id) &&
