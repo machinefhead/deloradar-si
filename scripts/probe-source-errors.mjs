@@ -1,3 +1,5 @@
+import { parseManpowerListings, parseManpowerDetails } from '../source/manpower.js';
+
 // Omejeno preverjanje odziva javnih uradnih strani iz GitHub okolja.
 // Brez prijave, piškotkov, brskalnika ali obhajanja omejitev 403/429.
 // Izpisuje samo strukturo odgovorov, ne vsebine oglasov ali osebnih podatkov.
@@ -109,3 +111,69 @@ const page50Session = 'deloradar-probe-50-' + Date.now();
 for (const page of [10, 11]) await probeEuresPage(page, 50, page50Session);
 const page25Session = 'deloradar-probe-25-' + Date.now();
 for (const page of [19, 20]) await probeEuresPage(page, 25, page25Session);
+
+// Manpower: omejeno preverjanje treh javnih podrobnosti iz prve strani seznama.
+// Izpisuje samo status, označevalce strukture in uspešnost parserja; ne izpisuje opisov ali kontaktov.
+try {
+  const started = Date.now();
+  const listUrl = 'https://www.manpower.si/sl/delovna-mesta?page=0';
+  const listResponse = await fetch(listUrl, {
+    headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
+    signal: AbortSignal.timeout(15000),
+  });
+  const result = {
+    id: 'manpowerList', status: listResponse.status,
+    durationMs: Date.now() - started,
+    type: String(listResponse.headers.get('content-type') || '').slice(0, 100),
+  };
+  if (listResponse.status === 200 && result.type.includes('html')) {
+    const html = await listResponse.text();
+    if (Buffer.byteLength(html) > 2_000_000) throw Error('Manpower: prevelik diagnostični seznam');
+    const jobs = parseManpowerListings(html);
+    result.bytes = Buffer.byteLength(html);
+    result.parsedListings = jobs.length;
+    result.detailProbes = [];
+    for (const job of jobs.slice(0, 3)) {
+      const detailStarted = Date.now();
+      try {
+        const response = await fetch(job.url, {
+          headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
+          signal: AbortSignal.timeout(15000),
+        });
+        const detail = {
+          id: job.id, status: response.status,
+          durationMs: Date.now() - detailStarted,
+          type: String(response.headers.get('content-type') || '').slice(0, 100),
+        };
+        if (response.status === 200 && detail.type.includes('html')) {
+          const body = await response.text();
+          if (Buffer.byteLength(body) > 1_000_000) throw Error('Manpower: prevelika podrobnost');
+          const heading = body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '';
+          const headings = [...body.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
+            .map(match => match[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+            .filter(Boolean).slice(0, 12);
+          detail.bytes = Buffer.byteLength(body);
+          detail.oldMainMarker = /class=["'][^"']*\bjob-posts-page\b/i.test(body);
+          detail.oldCtaMarker = /class=["'][^"']*\btalent-db-cta\b/i.test(body);
+          detail.hasJobPostingSchema = /\bJobPosting\b/.test(body);
+          detail.headingPresent = Boolean(heading);
+          detail.sectionHeadings = headings;
+          detail.parserAccepted = Boolean(parseManpowerDetails(body, job));
+        }
+        result.detailProbes.push(detail);
+      } catch (error) {
+        result.detailProbes.push({
+          id: job.id, error: String(error?.message || error).slice(0, 140),
+          durationMs: Date.now() - detailStarted,
+        });
+      }
+    }
+  }
+  console.log('DELOLADAR_MANPOWER_PROBE ' + JSON.stringify(result));
+} catch (error) {
+  console.log('DELOLADAR_MANPOWER_PROBE ' + JSON.stringify({
+    id: 'manpowerList', error: String(error?.message || error).slice(0, 140),
+    durationMs: Date.now() - started,
+  }));
+}
+
