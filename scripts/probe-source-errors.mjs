@@ -64,7 +64,7 @@ for (const item of candidates) {
 // Uporablja en sessionId; ne bere podrobnosti posameznih oglasov.
 const euresUrl = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
 const euresSessionId = 'deloradar-probe-' + Date.now();
-for (const page of [1, 2, 3]) {
+for (const page of [9, 10, 11]) {
   const started = Date.now();
   let response;
   try {
