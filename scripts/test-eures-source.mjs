@@ -230,4 +230,34 @@ const blockedEures = await assert.rejects(fetchEuresAdditional({
       headers: { 'content-type': 'application/json' } }),
 }), /nepopoln zajem/);
 
+// Začasni 5xx pri iskanju se enkrat ponovi z omejenim premorom.
+let retrySearchCalls = 0;
+const retryWaits = [];
+const retrySearch = await fetchEuresAdditional({
+  pages: 1, pageSize: 1, maxDetails: 0, searchConcurrency: 1, pauseMs: 0,
+  retryDelayMs: 1234, wait: async ms => retryWaits.push(ms), now: scanNow,
+  fetchImpl: async () => {
+    retrySearchCalls++;
+    if (retrySearchCalls === 1) return new Response('upstream unavailable', { status: 502 });
+    return new Response(JSON.stringify({ numberRecords: 1, jvs: [searchBatch[0]] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  },
+});
+assert.equal(retrySearchCalls, 2);
+assert.deepEqual(retryWaits, [1234]);
+assert.equal(retrySearch.stats.searchHits, 1);
+
+// Omejitve dostopa in 429 se ne ponavljajo.
+let rateLimitedCalls = 0;
+await assert.rejects(fetchEuresAdditional({
+  pages: 1, pageSize: 1, maxDetails: 0, searchConcurrency: 1, pauseMs: 0,
+  retryDelayMs: 0, wait: async () => {}, now: scanNow,
+  fetchImpl: async () => {
+    rateLimitedCalls++;
+    return new Response('rate limited', { status: 429 });
+  },
+}), /HTTP 429/);
+assert.equal(rateLimitedCalls, 1);
+
 console.log('EURES: dodatni oglasi in deduplikacija OK');
