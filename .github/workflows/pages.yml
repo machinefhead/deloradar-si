@@ -35,13 +35,14 @@ on:
           - eures
           - dm
           - trenkwalder
+          - manpower
       mjob_limit:
-        description: 'Največ Mjob podrobnosti na zagon (1–50)'
+        description: 'Največ Mjob podrobnosti na zagon (1–80)'
         required: true
         default: '12'
         type: string
       zrsz_links_limit:
-        description: 'Ciljna potrditev samo ZRSZ povezav (največ 30)'
+        description: 'Ciljna potrditev samo ZRSZ povezav (največ 100)'
         required: true
         default: '20'
         type: choice
@@ -49,6 +50,8 @@ on:
           - '10'
           - '20'
           - '30'
+          - '50'
+          - '100'
 
 permissions:
   contents: read
@@ -103,7 +106,7 @@ jobs:
       - name: Ciljno potrdi samo ZRSZ povezave brez novega zajema oglasov
         if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify:zrsz]')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'zrsz_links')
         env:
-          ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '30' || inputs.zrsz_links_limit }}
+          ZRSZ_LINKS_LIMIT: ${{ github.event_name == 'push' && '100' || inputs.zrsz_links_limit }}
         run: npm run build:zrsz-links
       - name: Pridobi oglase in zgradi stran
         id: full_capture
