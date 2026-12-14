@@ -105,7 +105,7 @@ assert.match(initialSearchBodies[0].sessionId, /^[A-Za-z0-9._-]{8,100}$/);
 const searchedPages = [], searchSessions = [], searchBodies = [];
 let activeSearches = 0, peakSearches = 0;
 const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetails: 0,
-  pauseMs: 0, searchConcurrency: 2,
+  pauseMs: 0,
   fetchImpl: async (_url, options) => {
     activeSearches++;
     peakSearches = Math.max(peakSearches, activeSearches);
@@ -121,7 +121,7 @@ const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetail
   },
 });
 assert.deepEqual(searchedPages.sort(), [1, 2, 3, 4]);
-assert.equal(peakSearches, 2, 'EURES: največ dve iskalni strani hkrati');
+assert.equal(peakSearches, 1, 'EURES: iskalne strani se obdelajo zaporedno');
 assert.equal(new Set(searchSessions).size, 1, 'EURES: vse strani istega zajema uporabljajo isti sessionId');
 assert.ok(searchSessions[0]);
 assert.ok(searchBodies.every(body => body.publicationPeriod === null &&
@@ -254,7 +254,7 @@ const retrySearch = await fetchEuresAdditional({
   retryDelayMs: 1234, wait: async ms => retryWaits.push(ms), now: scanNow,
   fetchImpl: async () => {
     retrySearchCalls++;
-    if (retrySearchCalls === 1) return new Response('upstream unavailable', { status: 502 });
+    if (retrySearchCalls === 1) return new Response('upstream unavailable', { status: 500 });
     return new Response(JSON.stringify({ numberRecords: 1, jvs: [searchBatch[0]] }), {
       status: 200, headers: { 'content-type': 'application/json' },
     });
