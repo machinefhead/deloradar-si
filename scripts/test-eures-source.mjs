@@ -254,14 +254,14 @@ const retrySearch = await fetchEuresAdditional({
   retryDelayMs: 1234, wait: async ms => retryWaits.push(ms), now: scanNow,
   fetchImpl: async () => {
     retrySearchCalls++;
-    if (retrySearchCalls === 1) return new Response('upstream unavailable', { status: 500 });
+    if (retrySearchCalls <= 3) return new Response('upstream unavailable', { status: 500 });
     return new Response(JSON.stringify({ numberRecords: 1, jvs: [searchBatch[0]] }), {
       status: 200, headers: { 'content-type': 'application/json' },
     });
   },
 });
-assert.equal(retrySearchCalls, 2);
-assert.deepEqual(retryWaits, [1234]);
+assert.equal(retrySearchCalls, 4);
+assert.deepEqual(retryWaits, [1234, 2468, 4936]);
 assert.equal(retrySearch.stats.searchHits, 1);
 
 // Omejitve dostopa in 429 se ne ponavljajo.
