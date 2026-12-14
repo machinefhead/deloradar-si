@@ -32,9 +32,19 @@ function safeScriptUrl(value) {
   }
 }
 
-function hasPublicKeyPattern(value) {
-  return /(?:em|init|algoliasearch|createSearchClient)\s*\(\s*["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/i.test(value) ||
-    /["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/i.test(value);
+function keyPatternDiagnostics(value) {
+  const functionCalls = [...value.matchAll(/(?:em|init|algoliasearch|createSearchClient)\s*\(\s*["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/ig)];
+  const adjacentPairs = [...value.matchAll(/["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/ig)];
+  const contexts = adjacentPairs.slice(0, 6).map(match => {
+    const before = value.slice(Math.max(0, match.index - 100), match.index);
+    const identifier = before.match(/([A-Za-z_$][\\w$.]*)\\s*\\(?\\s*$/)?.[1] || '';
+    return identifier.slice(-60) || 'literal-pair';
+  });
+  return {
+    functionCallCount: functionCalls.length,
+    adjacentPairCount: adjacentPairs.length,
+    contexts,
+  };
 }
 
 try {
@@ -53,7 +63,8 @@ try {
           path: new URL(url).pathname,
           bytes: Buffer.byteLength(script),
           appIdPresent: script.includes(APP_ID),
-          keyPatternPresent: hasPublicKeyPattern(script),
+          keyPatternPresent: (() => { const d = keyPatternDiagnostics(script); return d.functionCallCount > 0 || d.adjacentPairCount > 0; })(),
+          keyPatternDiagnostics: keyPatternDiagnostics(script),
           algoliaReferencePresent: /algolia/i.test(script),
         });
       } catch (error) {
