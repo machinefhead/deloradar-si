@@ -33,10 +33,8 @@ function safeScriptUrl(value) {
 }
 
 function hasPublicKeyPattern(value) {
-  const patternA = new RegExp("(?:em|init|algoliasearch|createSearchClient)\\\\s*\\\\(\\\\s*[\\\"']" +
-    APP_ID + "[\\\"']\\\\s*,\\\\s*[\\\"'][a-f0-9]{32}[\\\"']", 'i');
-  const patternB = new RegExp("[\\\"']" + APP_ID + "[\\\"']\\\\s*,\\\\s*[\\\"'][a-f0-9]{32}[\\\"']", 'i');
-  return patternA.test(value) || patternB.test(value);
+  return /(?:em|init|algoliasearch|createSearchClient)\s*\(\s*["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/i.test(value) ||
+    /["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/i.test(value);
 }
 
 try {
