@@ -37,7 +37,7 @@ function keyPatternDiagnostics(value) {
   const adjacentPairs = [...value.matchAll(/["']02IH9HMLGA["']\s*,\s*["'][a-f0-9]{32}["']/ig)];
   const contexts = adjacentPairs.slice(0, 6).map(match => {
     const before = value.slice(Math.max(0, match.index - 100), match.index);
-    const identifier = before.match(/([A-Za-z_$][\\w$.]*)\\s*\\(?\\s*$/)?.[1] || '';
+    const identifier = before.match(/([A-Za-z_$][\w$.]*)\s*\(?\s*$/)?.[1] || '';
     return identifier.slice(-60) || 'literal-pair';
   });
   return {
