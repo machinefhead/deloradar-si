@@ -13,6 +13,10 @@ assert.match(pagesWorkflow, /DETAIL_REKRUTER_LIMIT: '20'/,
 assert.match(pagesWorkflow, /DETAIL_MERCATOR_LIMIT: '20'/,
   'Mercator lahko na 12h zajem preveri do 20 novih uradnih podrobnosti');
 
+const incrementalBuilder = readFileSync(new URL('../scripts/build-incremental.mjs', import.meta.url), 'utf8');
+assert.match(incrementalBuilder, /'trenkwalder'/,
+  'Ciljni graditelj mora podpirati osvežitev Trenkwalderja brez polnega zajema');
+
 const watchdogWorkflow = readFileSync(new URL('../.github/workflows/capture-watchdog.yml', import.meta.url), 'utf8');
 assert.match(watchdogWorkflow, /cron: '13 \* \* \* \*'/,
   'Neodvisni urni nadzor zmanjša zamudo pri neuspelih načrtovanih 12-urnih zajemih');
@@ -39,6 +43,8 @@ assert.ok(pagesWorkflow.includes("github.event_name == 'push' && '30' || inputs.
 assert.match(pagesWorkflow, /\[import:eures\]/, 'EURES mora imeti samostojen ciljni zajem');
 assert.match(pagesWorkflow, /\[import:novartis\]/,
   'Novartis mora imeti lastno ciljno objavo brez osveževanja drugih virov');
+assert.match(pagesWorkflow, /\[import:trenkwalder\]/,
+  'Trenkwalder mora imeti ciljno osvežitev brez celotnega zajema');
 assert.match(page, /cache:'no-cache'/,
   'Oglase osveži s ponovnim preverjanjem predpomnilnika');
 assert.doesNotMatch(page, /\?v='\+Date\.now\(\)/,

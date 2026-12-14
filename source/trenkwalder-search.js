@@ -4,6 +4,8 @@ import { readableJobText } from './job-details.js';
 // Ključ za branje vsakokrat razberemo iz javnega JS, nikoli ga ne shranimo v git.
 // Ne zahtevamo njihove v robots.txt izključene poti /api/* in ne odpiramo oglasov.
 const SITE = 'https://si.trenkwalder.com';
+export const TRENKWALDER_SOURCE = 'Trenkwalder';
+export const TRENKWALDER_URL = `${SITE}/jobs`;
 const ALGOLIA_APP = '02IH9HMLGA';
 const INDEX = 'PROD_SI_New_Index_1_date';
 const SEARCH = `https://${ALGOLIA_APP}-dsn.algolia.net/1/indexes/${INDEX}/query`;
@@ -50,7 +52,7 @@ export function parseTrenkwalderHits(hits, now = new Date().toISOString().slice(
         ...(salaryMax > 0 ? { maxValue: salaryMax } : {}),
         unit: text(hit.jobInfo?.salaryPeriod?.national || 'Mesec') }
       : null;
-    jobs.push({ id: `trenkwalder:${url}`, source: 'Trenkwalder', company: 'Trenkwalder',
+    jobs.push({ id: `trenkwalder:${url}`, source: TRENKWALDER_SOURCE, company: TRENKWALDER_SOURCE,
       title, location, date, deadline, url, description,
       ...(requirements ? { requirements } : {}), ...(benefits ? { benefits } : {}),
       ...(category ? { jobCategory: category } : {}),
@@ -72,7 +74,7 @@ export async function getPublicTrenkwalder({ fetchImpl = fetch } = {}) {
     if (content.length > 3_000_000) throw Error('Trenkwalder: prevelik odgovor');
     return content;
   };
-  const page = await request(SITE + '/jobs');
+  const page = await request(TRENKWALDER_URL);
   const appScript = [...page.matchAll(/<script[^>]*src=["']([^"']+\/_app-[^"']+\.js)["']/gi)][0]?.[1];
   if (!appScript) throw Error('Trenkwalder: manjka javni odjemalec iskalnika');
   const scriptUrl = new URL(appScript, SITE);

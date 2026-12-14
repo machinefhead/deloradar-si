@@ -8,6 +8,7 @@ import { A1_SOURCE, A1_URL } from './a1.js';
 import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { T2_SOURCE, T2_URL } from './t2.js';
 import { NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
+import { TRENKWALDER_SOURCE, TRENKWALDER_URL } from './trenkwalder-search.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -138,6 +139,25 @@ export function mergeNovartisSnapshot(baseline, result, now = new Date().toISOSt
   }, now);
 }
 
+
+// Ciljni Trenkwalder zajem. Vsi drugi portali in čas zadnjega polnega zajema ostanejo nespremenjeni.
+export function mergeTrenkwalderSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, {
+    id: 'trenkwalder', name: TRENKWALDER_SOURCE, url: TRENKWALDER_URL,
+    plannedNames: [], allowMissingLocation: true, allowMissingDescription: true,
+    validate(job) {
+      try {
+        const url = new URL(job.url);
+        return job.id === `trenkwalder:${job.url}` &&
+          url.origin === 'https://si.trenkwalder.com' &&
+          /^\/jobs\/a0t[a-z0-9]{12,20}$/i.test(url.pathname) &&
+          Boolean(job.description || job.requirements);
+      } catch {
+        return false;
+      }
+    },
+  }, now);
+}
 
 // Izoliran EURES zajem. Drugi portali ostanejo dobesedno nespremenjeni,
 // nove preverjene ID-je in čas dejanskega iskanja ohranimo v discovery.
