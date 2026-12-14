@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
@@ -7,6 +7,7 @@ import { A1_SOURCE, A1_URL } from '../source/a1.js';
 import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
 import { T2_SOURCE, T2_URL } from '../source/t2.js';
 import { NOVARTIS_SOURCE, NOVARTIS_URL } from '../source/novartis.js';
+import { TRENKWALDER_SOURCE, TRENKWALDER_URL } from '../source/trenkwalder-search.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -178,6 +179,28 @@ assert.throws(() => mergeNovartisSnapshot(t2Merged,
   { jobs: [{ ...novartisJob, url: 'https://evil.example/req-10087737' }],
     progress: { checked: 1, total: 71 } }), /neveljaven/);
 
+
+const trenkwalderJob = {
+  id: 'trenkwalder:https://si.trenkwalder.com/jobs/a0t123456789012',
+  source: TRENKWALDER_SOURCE, company: TRENKWALDER_SOURCE,
+  title: 'Operater v proizvodnji', location: 'Maribor',
+  description: 'Delo v proizvodnji', requirements: 'Natančnost in zanesljivost',
+  url: 'https://si.trenkwalder.com/jobs/a0t123456789012',
+};
+const trenkwalderBase = { ...novartisMerged,
+  planned: [...novartisMerged.planned, { name: TRENKWALDER_SOURCE }] };
+const trenkwalderMerged = mergeTrenkwalderSnapshot(trenkwalderBase,
+  { jobs: [trenkwalderJob], progress: { checked: 1, total: 1, pending: false } },
+  '2026-12-03T10:00:00Z');
+assert.equal(trenkwalderMerged.jobs.length, novartisMerged.jobs.length + 1);
+assert.equal(trenkwalderMerged.sources.find(s => s.id === 'trenkwalder').url, TRENKWALDER_URL);
+assert.deepEqual(trenkwalderMerged.lastUpdatedSources, ['trenkwalder']);
+assert.equal(trenkwalderMerged.lastFullCheckedAt, novartisMerged.lastFullCheckedAt);
+assert.equal(trenkwalderMerged.planned.some(p => p.name === TRENKWALDER_SOURCE), false);
+assert.deepEqual(trenkwalderMerged.jobs.slice(0, -1), novartisMerged.jobs);
+assert.throws(() => mergeTrenkwalderSnapshot(trenkwalderBase,
+  { jobs: [{ ...trenkwalderJob, url: 'https://evil.example/jobs/a0t123456789012' }],
+    progress: { checked: 1, total: 1, pending: false } }), /neveljaven/);
 
 const euresRef = Buffer.from('3919911 19').toString('base64url');
 const euresJob = {
