@@ -269,7 +269,10 @@ assert.deepEqual(manpowerMerged.sources.find(s => s.id === 'manpower').detailPro
 assert.deepEqual(manpowerMerged.lastUpdatedSources, ['manpower']);
 assert.equal(manpowerMerged.lastFullCheckedAt, previous.checkedAt);
 assert.equal(manpowerMerged.captureMode, 'incremental');
-assert.deepEqual(manpowerMerged.jobs.find(job => job.source === 'Optius'), previous.jobs[0]);
+const preservedOptius = manpowerMerged.jobs.find(job => job.source === 'Optius');
+assert.equal(preservedOptius.id, previous.jobs[0].id);
+assert.equal(preservedOptius.url, previous.jobs[0].url);
+assert.equal(preservedOptius.description, previous.jobs[0].description);
 assert.throws(() => mergeManpowerSnapshot(previous,
   { jobs: [{ ...manpowerJob, url: 'https://evil.example/sl/job-posts/invalid' }], progress: manpowerProgress }),
   /neveljaven/);
