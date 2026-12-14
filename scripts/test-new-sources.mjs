@@ -3,6 +3,7 @@ import { parseStudentWorkPage, getStudentWork } from '../source/student-work.js'
 import { ATS_BOARDS, getPublicAtsBoard } from '../source/public-ats.js';
 import { WORKABLE_BOARDS, getPublicWorkableBoard, parseWorkableJobs } from '../source/workable.js';
 import { jobPostingDetails } from '../source/job-details.js';
+import { parseIskraemecoDetail } from '../source/iskraemeco.js';
 import { parseNovaPriloznostJob } from '../source/next-sources.js';
 import { getCompeto } from '../source/competo.js';
 import { getCeltra, parseCeltraFeed } from '../source/celtra.js';
@@ -211,4 +212,29 @@ assert.equal(requestedCompeto.length, 2, 'En seznam in ena podrobnost');
 const cachedCompeto = await getCompeto({ previous: competoJobs, fetchImpl: competoFetch, now: competoNow + 86_400_000 });
 assert.equal(requestedCompeto.length, 3, 'Sveže opise uporabimo iz predpomnilnika');
 assert.equal(cachedCompeto[0].description, competoJobs[0].description);
+
+const iskraemecoJob = {
+  id: 'iskraemeco:/sl/career-position/vodja-servisnega-oddelka-elektronike/',
+  source: 'Iskraemeco',
+  company: 'Iskraemeco',
+  title: 'Vodja servisnega oddelka elektronike (m/ž)',
+  url: 'https://iskraemeco.com/sl/career-position/vodja-servisnega-oddelka-elektronike/',
+};
+const iskraemecoHtml = [
+  '<link href="https://iskraemeco.com/sl/career-position/vodja-servisnega-oddelka-elektronike/" rel="canonical">',
+  '<meta content="Vodja servisnega oddelka elektronike (m/ž) - Iskraemeco Corpo" property="og:title">',
+  '<h1>Vodja servisnega oddelka elektronike (m/ž)</h1>',
+  '<h5>Lokacija: Kranj, Slovenija</h5>',
+  '<section class="sc-general : sc-two-col-module"><h2>Odgovornosti</h2>',
+  '<p>Vodenje servisnega oddelka, koordinacija servisnih aktivnosti, mentoriranje sodelavcev ter diagnostika in odpravljanje napak na elektronskih sklopih.</p></section>',
+].join('\n');
+const parsedIskraemeco = parseIskraemecoDetail(iskraemecoHtml, iskraemecoJob);
+assert.equal(parsedIskraemeco.location, 'Kranj');
+assert.match(parsedIskraemeco.description, /Vodenje servisnega oddelka/);
+assert.throws(() => parseIskraemecoDetail(
+  iskraemecoHtml.replace('vodja-servisnega-oddelka-elektronike/', 'druga-vloga/'),
+  iskraemecoJob), /kanonična povezava/);
+assert.throws(() => parseIskraemecoDetail(iskraemecoHtml,
+  { ...iskraemecoJob, title: 'Druga vloga' }), /naslov podrobnosti/);
+
 console.log('OK: študentski HTML, Greenhouse/Lever/Competo JSON, polni opis, plača in tuje lokacije');
