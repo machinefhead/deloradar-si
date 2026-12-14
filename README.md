@@ -193,4 +193,4 @@ Ciljni Manpower uvoz se sproži z oznako `[import:manpower]`. Osveži samo Manpo
 
 Ciljni Mjob uvoz se sproži z oznako `[import:mjob]`. Na en zagon preveri do 80 podrobnosti zaporedno z 450 ms premora, uravnoteženo med najnovejšimi neobdelanimi in najstarejšimi čakajočimi oglasi; ostali viri in čas zadnjega celotnega zajema ostanejo nespremenjeni.
 
-Ciljna ZRSZ verifikacija se sproži z oznako `[verify:zrsz]`. Na en zagon preveri največ 100 uradnih kandidatnih povezav zaporedno z 1 s premora; spreminja samo ZRSZ povezave in ohrani čas zadnjega celotnega zajema.
+Ciljna ZRSZ verifikacija se sproži z oznako `[verify:zrsz]`. Na en zagon preveri največ 100 uradnih kandidatnih povezav zaporedno z 1 s premora; zabeleži zadnji paket in preostalo čakalno vrsto v podrobnostih zajema, ostale vire in čas zadnjega celotnega zajema pa ohrani.
