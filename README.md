@@ -192,3 +192,5 @@ Ciljni EURES uvoz se sproži z oznako `[import:eures]` v sporočilu commita. Uvo
 Ciljni Manpower uvoz se sproži z oznako `[import:manpower]`. Osveži samo Manpower in na en zagon preveri največ 80 podrobnosti; ponovitev nadaljuje preostale oglase iz svežega posnetka, primerjava datumov uporablja isti koledarski dan, drugi viri in čas zadnjega celotnega zajema pa ostanejo nespremenjeni.
 
 Ciljni Mjob uvoz se sproži z oznako `[import:mjob]`. Na en zagon preveri do 80 podrobnosti zaporedno z 450 ms premora, uravnoteženo med najnovejšimi neobdelanimi in najstarejšimi čakajočimi oglasi; ostali viri in čas zadnjega celotnega zajema ostanejo nespremenjeni.
+
+Ciljna ZRSZ verifikacija se sproži z oznako `[verify:zrsz]`. Na en zagon preveri največ 100 uradnih kandidatnih povezav zaporedno z 1 s premora; spreminja samo ZRSZ povezave in ohrani čas zadnjega celotnega zajema.
