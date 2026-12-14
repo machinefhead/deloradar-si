@@ -267,7 +267,7 @@ export async function fetchEuresAdditional(options = {}) {
     maxDetails = 50, concurrency = 2, searchConcurrency = 4, pauseMs = 200,
     retryDelayMs = 5000, wait = sleep,
     existingJobs = [], previousCheckedAt = {}, now = Date.now() } = options;
-  if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs].every(Number.isInteger) ||
+  if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs, retryDelayMs].every(Number.isInteger) ||
     pages < 1 || pages > 65 || startPage < 1 || startPage > 65 || startPage + pages - 1 > 65 ||
     pageSize < 1 || pageSize > 50 || maxDetails < 0 || maxDetails > 4000 ||
     concurrency < 1 || concurrency > 3 || searchConcurrency < 1 || searchConcurrency > 6 ||
