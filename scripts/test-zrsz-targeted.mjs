@@ -29,18 +29,28 @@ const verified = await verifyZrszFreshLinks(snapshot.jobs, {
   } },
 });
 assert.deepEqual(calls.sort(), ['3509301', '3509302']);
-const result = mergeZrszVerifiedSnapshot(snapshot, verified.jobs);
+const now = '2026-12-14T22:35:00.000Z';
+const result = mergeZrszVerifiedSnapshot(snapshot, verified.jobs, verified.stats, now);
 assert.deepEqual(result.stats, { confirmed: 1, rejected: 1, changed: 2 });
 assert.match(result.data.jobs[0].url, /idp=3509301\/#\/pdm\/3509301/);
 assert.equal(result.data.jobs[0].zrszIdStatus, 'confirmed-detail');
 assert.equal(result.data.jobs[1].url, baseUrl);
 assert.equal(result.data.jobs[1].zrszIdStatus, 'mismatch-detail');
 assert.deepEqual(result.data.jobs[2], other);
-assert.deepEqual(result.data.sources, snapshot.sources);
-assert.deepEqual(result.data.captureSummary, snapshot.captureSummary);
-assert.equal(result.data.checkedAt, snapshot.checkedAt);
+assert.deepEqual(result.data.sources[1], snapshot.sources[1]);
+assert.deepEqual(result.data.sources[0].zrszLinks, {
+  lastCheckedAt: now, attempted: 2, confirmed: 1, mismatched: 1, errors: 0,
+  pendingBefore: 2, pendingAfter: 0, totalConfirmed: 1, totalPending: 0,
+  totalMismatched: 1, noCandidate: 0, totalJobs: 2,
+  urgentSelected: verified.stats.urgentSelected, regularSelected: verified.stats.regularSelected,
+});
+assert.equal(result.data.captureSummary.mode, 'zrsz-links');
+assert.equal(result.data.captureSummary.successful, 1);
+assert.equal(result.data.captureSummary.total, 1);
+assert.equal(result.data.checkedAt, now);
+assert.equal(result.data.lastUpdatedSources[0], 'zrsz-links');
 assert.equal(result.data.lastFullCheckedAt, snapshot.lastFullCheckedAt);
-assert.equal(result.data.captureMode, 'full');
+assert.equal(result.data.captureMode, 'incremental');
 assert.equal(snapshot.jobs[0].zrszIdStatus, 'matched-listing-pending-detail',
   'Vhodnega posnetka ne spreminjamo');
 assert.throws(() => mergeZrszVerifiedSnapshot(snapshot, result.data.jobs.slice(1)),
@@ -57,4 +67,4 @@ assert.throws(() => mergeZrszVerifiedSnapshot(snapshot,
 assert.throws(() => mergeZrszVerifiedSnapshot(snapshot,
   [first, { ...result.data.jobs[1], url: baseUrl + '?idp=3509302/#/pdm/3509302' }, other]),
   /napačen kandidat/);
-console.log('OK: ZRSZ ciljni posnetek, preverjene povezave in ohranitev 95 drugih virov');
+console.log('OK: ZRSZ ciljni posnetek, napredek povezav, čas full zajema in drugi viri ohranjeni');
