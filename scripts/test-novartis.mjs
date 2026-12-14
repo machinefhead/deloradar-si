@@ -44,6 +44,9 @@ assert.equal(parseNovartisListing(list([
 assert.throws(() => parseNovartisListing('<h1>Ni seznama</h1>'), /prepoznan/);
 assert.throws(() => novartisPageUrl(21), /neveljavna/);
 assert.equal(novartisPageUrl(3).includes('page=3'), true);
+assert.ok(novartisPageUrl(0, 'desc').includes('sort=desc'));
+assert.ok(novartisPageUrl(0, 'asc').includes('sort=asc'));
+assert.throws(() => novartisPageUrl(0, 'sideways'), /vrstni red/);
 
 const detail = n => '<html><script type="application/ld+json">' + JSON.stringify({
   '@context': 'https://schema.org', '@graph': [{
@@ -99,6 +102,29 @@ assert.ok(!b.calls.includes(path(1)), 'Sveži opisi ne smejo biti ponovno zahtev
 const d = await pass(b.output.jobs);
 assert.equal(d.output.jobs.length, 6);
 assert.equal(d.output.progress.requested, 2);
+
+// Če razvrščanje po datumu podvoji oglas na meji strani, rezervni vrstni red
+// dopolni manjkajoči ID; objava ostane vezana na preverjene uradne podrobnosti.
+const duplicatePage = list([row(10)]);
+const missingPage = list([row(11)]);
+const fallbackCalls = [];
+const fallback = await getNovartis({ maxDetails: 2, maxPages: 2, pauseMs: 0,
+  now, fetchText: async url => {
+    fallbackCalls.push(url);
+    if (url === novartisPageUrl(0, 'desc')) return first;
+    if (url === novartisPageUrl(1, 'desc')) return duplicatePage;
+    if (url === novartisPageUrl(0, 'asc')) return first;
+    if (url === novartisPageUrl(1, 'asc')) return missingPage;
+    const n = Number(url.match(/req-100800(\d{2})-/)?.[1]);
+    if (!Number.isInteger(n)) throw Error('Nepričakovana povezava');
+    return detail(n);
+  } });
+assert.ok(fallbackCalls.includes(novartisPageUrl(1, 'asc')));
+assert.equal(fallback.output.progress.listed, 11);
+assert.equal(fallback.output.progress.total, 11);
+assert.equal(fallback.output.progress.primaryDuplicateRows, 1);
+assert.equal(fallback.output.progress.sortFallbackPages, 2);
+
 await assert.rejects(getNovartis({ maxPages: 1, maxDetails: 1, pauseMs: 0,
   now, fetchText: async () => first }), /preveč strani/);
 const partial = await getNovartis({ maxPages: 1, allowPartial: true,
