@@ -75,6 +75,10 @@ jobs:
         if: contains(github.event.pull_request.title, '[probe:failed]')
         run: node scripts/probe-source-errors.mjs
 
+      - name: Omejen pregled javnih JavaScript paketov Trenkwalder
+        if: contains(github.event.pull_request.title, '[probe:trenkwalder]')
+        run: node scripts/probe-trenkwalder.mjs
+
       - name: Enkratna diagnostika javnega dm seznama
         if: contains(github.event.pull_request.title, '[probe:dm]')
         run: node scripts/probe-dm.mjs
