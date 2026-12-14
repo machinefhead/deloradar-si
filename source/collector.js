@@ -370,6 +370,14 @@ export function parseAgadoListings(html) {
 // Nadomestno pot uporabimo le, kadar primarna vrne HTTP 5xx/timeout ali
 // neprepoznaven seznam; nikoli za 401/403/429/451 (brez obhajanja omejitev).
 // Največ dve GET zahtevi; neuspeh ohrani oglase prek collectWithRetry.
+function assertAgadoPublicHtml(html) {
+  const text = String(html || '');
+  if (/One moment,\\s*please|cf-chl-|__cf_chl_|challenge-platform|verify you are human|request is being verified/i.test(text)) {
+    throw Error('Agado: Cloudflare anti-bot challenge (HTTP 200); cached listings retained');
+  }
+  return text;
+}
+
 export async function getAgado({ fetchText = getText, pauseMs = 500 } = {}) {
   if (!Number.isInteger(pauseMs) || pauseMs < 0 || pauseMs > 5000) {
     throw Error('Agado: neveljaven premor');
@@ -378,18 +386,20 @@ export async function getAgado({ fetchText = getText, pauseMs = 500 } = {}) {
   const fallback = 'https://www.agado.si/Jobs/HomeSearch';
   let primaryFailure;
   try {
-    const jobs = parseAgadoListings(await fetchText(primary));
+    const html = assertAgadoPublicHtml(await fetchText(primary));
+    const jobs = parseAgadoListings(html);
     if (jobs.length) return jobs;
     primaryFailure = new Error('Agado: primarni seznam ne vsebuje prepoznanih oglasov');
   } catch (error) {
-    if (!/(?:^|[^\d])5\d\d(?:[^\d]|$)|timeout|aborted|fetch failed/i.test(String(error?.message || error))) {
+    if (!/(?:^|[^\\d])5\\d\\d(?:[^\\d]|$)|timeout|aborted|fetch failed/i.test(String(error?.message || error))) {
       throw error;
     }
     primaryFailure = error;
   }
   if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
   try {
-    const jobs = parseAgadoListings(await fetchText(fallback));
+    const html = assertAgadoPublicHtml(await fetchText(fallback));
+    const jobs = parseAgadoListings(html);
     if (!jobs.length) throw Error('Agado: nadomestni seznam nima prepoznanih oglasov');
     console.log('DeloRadar: Agado ' + jobs.length +
       ' oglasov prek druge javne uradne povezave.');
