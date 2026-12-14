@@ -137,7 +137,7 @@ console.log('DELOLADAR_NOVARTIS_LISTING_PROBE ' + JSON.stringify({
 
 const novartisDescProbe = [];
 const novartisDescSeen = new Map();
-for (let page = 0; page < 6; page++) {
+for (let page = 0; page < 7; page++) {
   const started = Date.now();
   try {
     const url = novartisPageUrl(page).replace('sort=asc', 'sort=desc');
@@ -155,6 +155,17 @@ for (let page = 0; page < 6; page++) {
       data.reportedTotal = parsed.total;
       const tbody = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
       data.rawRows = [...tbody.matchAll(/<tr\b[^>]*>/gi)].length;
+      if (page === 0) {
+        data.sortControls = [...html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)].map(match => ({
+          attributes: match[1].slice(0, 180),
+          options: [...match[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)].map(option => ({
+            value: option[1].match(/\bvalue=["']([^"']*)["']/i)?.[1] || '',
+            label: option[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 80),
+          })).slice(0, 30),
+        })).slice(0, 12);
+        data.pageLinks = [...html.matchAll(/href=["']([^"']*[?&]page=[0-9]+[^"']*)["']/gi)]
+          .map(match => match[1].slice(0, 220)).slice(0, 20);
+      }
       data.ids = ids;
       data.duplicateIds = [];
       for (const id of ids) {
