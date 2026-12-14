@@ -333,6 +333,10 @@ function officialAgadoJobLink(href) {
   } catch { return null; }
 }
 export function parseAgadoListings(html) {
+  const response = String(html || '');
+  if (/<title[^>]*>\s*One moment,\s*please|cf-chl-|__cf_chl_|challenge-platform|verify you are human|request is being verified/i.test(response)) {
+    throw Error('Agado: zaščitni izziv namesto javnega seznama');
+  }
   const jobs = [];
   const cards = [...html.matchAll(/<div\s+class=["'][^"']*\bsingle_job_student\b[^"']*["'][^>]*>/gi)];
   for (let i = 0; i < cards.length; i++) {
