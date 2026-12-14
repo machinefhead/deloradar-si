@@ -266,10 +266,11 @@ const trenkwalderJobs = await getPublicTrenkwalder({ fetchImpl: async (url, opti
       { status: 200, headers: { 'content-type': 'text/html' } });
   }
   if (String(url).endsWith('/_app-test.js')) {
-    return new Response('em ( "02IH9HMLGA" , "0123456789abcdef0123456789abcdef" );',
+    return new Response('ef ( "02IH9HMLGA" , "0123456789abcdef0123456789abcdef" ); ef ( "02IH9HMLGA" , "abcdef0123456789abcdef0123456789" );',
       { status: 200, headers: { 'content-type': 'application/javascript' } });
   }
   if (String(url).includes('/1/indexes/')) {
+    assert.equal(options.headers?.['x-algolia-api-key'], '0123456789abcdef0123456789abcdef', 'Prvi javni ključ je search-only, drugi je analitični');
     return new Response(JSON.stringify({ nbHits: 1, hits: [trenkwalderHit] }),
       { status: 200, headers: { 'content-type': 'application/json' } });
   }
