@@ -36,7 +36,7 @@ export function failureKind(error) {
   }
   const msg = chain.join(' ');
   if (/\b429\b|too many requests|rate.limit/i.test(msg)) return 'rate-limited';
-  if (/\b(?:401|403|451)\b|forbidden|robots\.txt|access denied/i.test(msg)) return 'access-denied';
+  if (/\b(?:401|403|451)\b|forbidden|robots\.txt|access denied|challenge|izziv|captcha|one moment,\s*please|request is being verified/i.test(msg)) return 'access-denied';
   if (/timeout|timed out|abort|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|fetch failed|network|\b5\d\d\b/i.test(msg)) return 'temporary';
   return 'invalid-response';
 }

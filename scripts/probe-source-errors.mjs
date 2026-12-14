@@ -1,10 +1,11 @@
-// Omejeno preverjanje odziva štirih javnih uradnih strani iz GitHub okolja.
-// En zahtevek na URL, brez preusmeritev, prijave, piškotkov ali odklepanja
-// 403/429; ne spreminja podatkov in ne shranjuje vsebine strani.
+// Omejeno preverjanje odziva javnih uradnih strani iz GitHub okolja.
+// Brez prijave, piškotkov, brskalnika ali obhajanja omejitev 403/429.
+// Izpisuje samo strukturo odgovorov, ne vsebine oglasov ali osebnih podatkov.
 const candidates = [
   { id: 'agadoPrimary', url: 'https://www.agado.si/iskalci/69/prosta-delovna-mesta' },
   { id: 'agadoSecondary', url: 'https://www.agado.si/Jobs/HomeSearch' },
   { id: 'agadoLanding', url: 'https://www.agado.si/iskalci' },
+  { id: 'agadoRobots', url: 'https://www.agado.si/robots.txt' },
   { id: 't2', url: 'https://www.t-2.net/seznam-prostih-delovnih-mest' },
   { id: 't2Detail', url: 'https://www.t-2.net/prosto-delovno-mesto-inzenirka-za-it-sisteme-mz-0326' },
 ];
@@ -12,16 +13,22 @@ for (const item of candidates) {
   const started = Date.now();
   try {
     const response = await fetch(item.url, { redirect: 'manual',
-      headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
+      headers: { accept: 'text/html,text/plain', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
       signal: AbortSignal.timeout(15000) });
     const data = { id: item.id, status: response.status, durationMs: Date.now()-started,
       type: String(response.headers.get('content-type')||'').slice(0,100),
       location: String(response.headers.get('location')||'').slice(0,150) };
-    if (response.status === 200 && data.type.includes('text/html')) {
+    if (response.status === 200 && item.id === 'agadoRobots') {
+      const robots = await response.text();
+      if (Buffer.byteLength(robots) > 250000) throw Error('Prevelik robots.txt');
+      data.sitemaps = robots.split(/\r?\n/).filter(line => /^sitemap\s*:/i.test(line))
+        .slice(0, 5).map(line => line.slice(0, 180));
+      data.hasDisallowRules = /^disallow\s*:/im.test(robots);
+    } else if (response.status === 200 && data.type.includes('text/html')) {
       const expected = Number(response.headers.get('content-length')||0);
       if (expected > 1000000) throw Error('Prevelik odgovor');
       const html = await response.text();
-      if(Buffer.byteLength(html) > 1000000)throw Error('Prevelik odgovor');
+      if(Buffer.byteLength(html) > 1000000) throw Error('Prevelik odgovor');
       data.bytes=Buffer.byteLength(html);
       if(item.id.startsWith('agado')){
         data.cards=(html.match(/\bsingle_job_student\b/gi)||[]).length;
@@ -30,9 +37,19 @@ for (const item of candidates) {
         data.genericCards=(html.match(/\/Jobs\/(?:Job|Details|Detail)\//gi)||[]).length;
         data.reportedJobs=Number(html.match(/(?:Trenutno na voljo|Aktualna prosta delovna mesta:?)[^0-9]{0,20}(\d+)/i)?.[1]||0);
         data.title=(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'').replace(/<[^>]+>/g,'').slice(0,100);
+        data.challenge=/<title[^>]*>\s*One moment,\s*please|cf-chl-|__cf_chl_|challenge-platform|verify you are human|request is being verified/i.test(html);
+        data.responseKind=data.challenge?'anti-bot challenge':(data.cards?'job listing':'unrecognized HTML');
       }else{
         data.listHeadings=(html.match(/\bZaposlujemo\b/gi)||[]).length;
         data.jobLinks=(html.match(/href=["'][^"']*prosto-delovno-mesto-[^"']+["']/gi)||[]).length;
+        data.jsonLdScripts=(html.match(/type=["']application\/ld\+json["']/gi)||[]).length;
+        data.jobPostingSchemas=(html.match(/\bJobPosting\b/gi)||[]).length;
+        data.embeddedDescriptionMarkers=(html.match(/PODROČJE DELA|TVOJE NALOGE|KAJ PRIČAKUJEMO|KAJ POTREBUJEŠ/gi)||[]).length;
+        data.applicationJsonScripts=(html.match(/type=["']application\/json["']/gi)||[]).length;
+        data.scriptCount=(html.match(/<script\b/gi)||[]).length;
+        const meta=html.match(/<meta\b(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']([^"']*)["'])[^>]*>/i);
+        data.metaDescriptionChars=meta?.[1]?.length||0;
+        data.hasEmbeddedJobDetail=data.embeddedDescriptionMarkers>0||data.jobPostingSchemas>0;
       }
     }
     console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify(data));
@@ -41,4 +58,39 @@ for (const item of candidates) {
       id:item.id, error:String(error?.message||error).slice(0,160),
       durationMs:Date.now()-started }));
   }
+}
+
+// En sam javni EURES iskalni zahtevek preveri HTTP status in JSON-strukturo.
+// Ne zahteva podrobnosti posameznih oglasov in ne uporablja prijave.
+try {
+  const started = Date.now();
+  const url = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
+  const response = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      page: 1, resultsPerPage: 5, sortSearch: 'MOST_RECENT', keywords: [],
+      locationCodes: ['si'], occupationUris: [], skillUris: [], requiredExperienceCodes: [],
+      positionScheduleCodes: [], sectorCodes: [], educationAndQualificationLevelCodes: [],
+      positionOfferingCodes: [], euresFlagCodes: [], otherBenefitsCodes: [],
+      requiredLanguages: [], requestLanguage: 'sl',
+    }),
+  });
+  const data = { id: 'euresSearch', status: response.status,
+    durationMs: Date.now()-started,
+    type: String(response.headers.get('content-type')||'').slice(0,100) };
+  if (response.status === 200 && data.type.includes('json')) {
+    const raw = await response.text();
+    if (Buffer.byteLength(raw) > 1000000) throw Error('EURES: prevelik diagnostični odgovor');
+    const payload = JSON.parse(raw);
+    data.numberRecords = Number.isInteger(payload.numberRecords) ? payload.numberRecords : null;
+    data.jvsCount = Array.isArray(payload.jvs) ? payload.jvs.length : null;
+    data.validShape = Number.isInteger(payload.numberRecords) && Array.isArray(payload.jvs);
+    data.firstHitKeys = Object.keys(payload.jvs?.[0] || {}).slice(0, 24);
+  } else {
+    data.responseKind = data.type.includes('html') ? 'html-error-or-challenge' : 'non-json-error';
+  }
+  console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify(data));
+} catch(error) {
+  console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify({
+    id:'euresSearch', error:String(error?.message||error).slice(0,160) }));
 }
