@@ -62,7 +62,7 @@ const fetchText = async url => {
   requested.push(url);
   return url.endsWith('.xml') ? sitemap : url === itemOne ? posting(linkedIn) : posting(otherPortal);
 };
-const first = await getLinkedinViaDelovnaMesta({ previous: [], previousState: {}, maxScan: 1, fetchText });
+const first = await getLinkedinViaDelovnaMesta({ previous: [], previousState: {}, maxScan: 1, fetchText, now: '2026-12-01' });
 assert.equal(first.jobs.length, 1);
 assert.equal(first.progress.checked, 1);
 assert.equal(first.progress.total, 2);
@@ -71,7 +71,7 @@ assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml', itemOne]);
 
 requested.length = 0;
 const second = await getLinkedinViaDelovnaMesta({
-  previous: first.jobs, previousState: first.state, maxScan: 1, fetchText,
+  previous: first.jobs, previousState: first.state, maxScan: 1, fetchText, now: '2026-12-01',
 });
 assert.equal(second.jobs.length, 1);
 assert.equal(second.progress.checked, 2);
@@ -80,7 +80,7 @@ assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml', itemTwo]);
 
 requested.length = 0;
 const third = await getLinkedinViaDelovnaMesta({
-  previous: second.jobs, previousState: second.state, maxScan: 1, fetchText,
+  previous: second.jobs, previousState: second.state, maxScan: 1, fetchText, now: '2026-12-01',
 });
 assert.equal(third.jobs.length, 1);
 assert.deepEqual(requested, ['https://delovnamesta.si/sitemap.xml']);
