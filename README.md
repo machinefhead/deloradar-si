@@ -182,3 +182,7 @@ Petrol (`source/petrol.js`) uporablja samo uradni javni seznam in razpise na `ww
 T-2 (`source/t2.js`) zajema samo uradno stran »Zaposlujemo« in neposredne objavljene podrobnosti. Ob zadnjem javnem preverjanju je bil tam aktiven razpis za inženirja IT-sistemov v Mariboru. Nedosegljiv seznam, zavrnitev ali manjkajoč celoten opis zaustavi ciljno objavo. Blokirani ali prazni SPAR, HOFER, Zaposlitev.net in Iskra niso več prikazani v javnem katalogu nepovezanih kandidatov; to **ne** pomeni, da so povezani.
 
 GitHub Pages in objavljeni `jobs.json` sta tehnično javna; pred morebitno nadaljnjo objavo je treba preveriti obseg prikazanih vsebin in želeni način zasebnega dostopa. DeloRadar ne pošilja prijav na delovna mesta in ne zbira osebnih podatkov prijaviteljev.
+
+## Operativni zajem
+
+Ročni celotni zajem se sproži z namenskim commit sporočilom `[capture:full]`; ta sprememba dokumentacije je sprožila en celotni zajem po odpravi napake testov.
