@@ -17,6 +17,8 @@ assert.deepEqual(attempts,{large:1,temporary:2,blocked:1,rate:1,missing:2,empty:
 assert.ok(order.indexOf('temporary:2')>order.indexOf('empty:1'));
 assert.deepEqual(waits,[3000,1500]);
 assert.equal(failureKind(new Error('fetch failed',{cause:{status:403}})),'access-denied');
+assert.equal(failureKind(new Error('Agado: zaščitni izziv namesto javnega seznama')),'access-denied',
+  'Zaščitni odziv HTTP 200 ne sme sprožiti dodatnega ponovnega zajema');
 const safeDetail = failureDetail(new Error(
   'HTTP 503 from https://example.org/api?token=private123 and mail@example.com',
   { cause: new Error('Bearer private-token') }));
