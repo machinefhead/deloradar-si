@@ -122,7 +122,7 @@ export function mergeOptiusSnapshot(baseline, result, now = new Date().toISOStri
   return mergeSourceSnapshot(baseline, result, {
     id: 'optius', name: 'Optius',
     url: 'https://www.optius.com/iskalci/prosta-delovna-mesta/',
-    plannedNames: [], detailProgress: true, allowMissingLocation: true,
+    plannedNames: [], detailProgress: true, allowMissingLocation: true, allowMissingDescription: true,
     validate(job) {
       try {
         const url = new URL(job.url);

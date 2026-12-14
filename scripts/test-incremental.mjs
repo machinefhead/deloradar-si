@@ -257,14 +257,21 @@ const optiusJob = {
   description: 'Kratek izvirni RSS povzetek oglasa.',
   descriptionIsPartial: true, descriptionOrigin: 'Optius RSS', url: optiusUrl,
 };
+const optiusEmptyUrl = 'https://www.optius.com/iskalci/prosta-delovna-mesta/zaupno-delovno-mesto';
+const optiusEmptyJob = {
+  id: 'optius:' + optiusEmptyUrl, source: 'Optius', company: 'Zaupni delodajalec',
+  title: 'Administrativna pomoč', location: '', description: '', url: optiusEmptyUrl,
+};
 const optiusProgress = { attempted: 1, updated: 1, cached: 0, failed: 0,
   deferred: 0, remaining: 308, accessLimited: false };
 const optiusMerged = mergeOptiusSnapshot(previous,
-  { jobs: [optiusJob], progress: optiusProgress }, '2026-12-14T23:00:00Z');
-assert.equal(optiusMerged.jobs.filter(job => job.source === 'Optius').length, 1);
-assert.equal(optiusMerged.jobs.find(job => job.source === 'Optius').descriptionIsPartial, true,
+  { jobs: [optiusJob, optiusEmptyJob], progress: optiusProgress }, '2026-12-14T23:00:00Z');
+assert.equal(optiusMerged.jobs.filter(job => job.source === 'Optius').length, 2);
+assert.equal(optiusMerged.jobs.find(job => job.id === optiusJob.id).descriptionIsPartial, true,
   'RSS povzetek mora ostati označen kot delen, dokler ga ne zamenja preverjena podrobnost');
-assert.equal(optiusMerged.sources.find(s => s.id === 'optius').count, 1);
+assert.equal(optiusMerged.jobs.find(job => job.id === optiusEmptyJob.id).description, '',
+  'Oglas brez opisa ostane objavljen brez izmišljenega besedila');
+assert.equal(optiusMerged.sources.find(s => s.id === 'optius').count, 2);
 assert.deepEqual(optiusMerged.sources.find(s => s.id === 'optius').detailProgress, optiusProgress);
 assert.deepEqual(optiusMerged.lastUpdatedSources, ['optius']);
 assert.equal(optiusMerged.lastFullCheckedAt, previous.checkedAt);
