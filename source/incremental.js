@@ -140,8 +140,7 @@ export function mergeNovartisSnapshot(baseline, result, now = new Date().toISOSt
 }
 
 
-// Izoliran EURES zajem. Drugi portali ostanejo dobesedno nespremenjeni,
-// nove preverjene ID-je in čas dejanskega iskanja ohranimo v discovery.
+// Ciljni Trenkwalder zajem. Vsi drugi portali in čas zadnjega polnega zajema ostanejo nespremenjeni.
 export function mergeTrenkwalderSnapshot(baseline, result, now = new Date().toISOString()) {
   return mergeSourceSnapshot(baseline, result, {
     id: 'trenkwalder', name: TRENKWALDER_SOURCE, url: TRENKWALDER_URL,
@@ -160,6 +159,8 @@ export function mergeTrenkwalderSnapshot(baseline, result, now = new Date().toIS
   }, now);
 }
 
+// Izoliran EURES zajem. Drugi portali ostanejo dobesedno nespremenjeni,
+// nove preverjene ID-je in čas dejanskega iskanja ohranimo v discovery.
 export function mergeEuresSnapshot(baseline, result, now = new Date().toISOString()) {
   if (!result?.checkedAt || typeof result.checkedAt !== 'object' ||
       !result.stats) throw Error('EURES: manjka preverjena evidenca ciljne posodobitve');
