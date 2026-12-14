@@ -77,7 +77,8 @@ try {
   console.log('DELOLADAR_TRENKWALDER_PROBE ' + JSON.stringify({
     pageTitle: (page.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').slice(0, 100),
     appIdInHtml: page.includes(APP_ID),
-    keyPatternInInlineScript: hasPublicKeyPattern(inline),
+    keyPatternInInlineScript: (() => { const d = keyPatternDiagnostics(inline); return d.functionCallCount > 0 || d.adjacentPairCount > 0; })(),
+    inlineKeyPatternDiagnostics: keyPatternDiagnostics(inline),
     totalSameOriginNextScripts: new Set(sources).size,
     scannedScripts: results.length,
     scripts: results.sort((a, b) => a.path.localeCompare(b.path)),
