@@ -1,4 +1,4 @@
-// Samo izbrani novi vir: ostale oglase in povezave ohrani iz javnega posnetka.
+// Samo izbrani vir: ostale oglase in povezave ohrani iz javnega posnetka.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
