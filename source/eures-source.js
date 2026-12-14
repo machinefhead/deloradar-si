@@ -286,11 +286,18 @@ export async function fetchEuresAdditional(options = {}) {
   const startedAt = Date.now();
   for (let p = startPage; p < startPage + pages; p += searchConcurrency) {
     const batch = Array.from({ length: Math.min(searchConcurrency, startPage + pages - p) }, (_, i) => p + i);
-    const results = await Promise.all(batch.map(async page => requestEuresJson(fetchImpl, SEARCH, {
-      method: 'POST', signal: AbortSignal.timeout(30000),
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(payload(page, pageSize, sessionId)),
-    }, 3_000_000, wait, retryDelayMs)));
+    const results = await Promise.all(batch.map(async page => {
+      try {
+        return await requestEuresJson(fetchImpl, SEARCH, {
+          method: 'POST', signal: AbortSignal.timeout(30000),
+          headers: { accept: 'application/json', 'content-type': 'application/json' },
+          body: JSON.stringify(payload(page, pageSize, sessionId)),
+        }, 3_000_000, wait, retryDelayMs);
+      } catch (error) {
+        throw new Error('EURES: iskalna stran ' + page + ' ni uspela: ' +
+          String(error?.message || error).slice(0, 120), { cause: error });
+      }
+    }));
     for (const result of results) {
       if (!Array.isArray(result.jvs) || !Number.isInteger(result.numberRecords)) throw Error('EURES: neveljaven seznam');
       searchHits.push(...result.jvs);
