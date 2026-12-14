@@ -135,6 +135,45 @@ console.log('DELOLADAR_NOVARTIS_LISTING_PROBE ' + JSON.stringify({
   pages: novartisProbe, uniqueIds: novartisSeenIds.size,
 }));
 
+const novartisDescProbe = [];
+const novartisDescSeen = new Map();
+for (let page = 0; page < 6; page++) {
+  const started = Date.now();
+  try {
+    const url = novartisPageUrl(page).replace('sort=asc', 'sort=desc');
+    const response = await fetch(url, {
+      headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = { page, status: response.status, durationMs: Date.now() - started,
+      type: String(response.headers.get('content-type') || '').slice(0, 100) };
+    if (response.status === 200 && data.type.includes('html')) {
+      const html = await response.text();
+      if (Buffer.byteLength(html) > 2_000_000) throw Error('Novartis: prevelik diagnostični seznam');
+      const parsed = parseNovartisListing(html);
+      const ids = parsed.items.map(item => item.id.slice('novartis:'.length));
+      data.reportedTotal = parsed.total;
+      data.rawRows = [...(html.match(/<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>/i)?.[1] || '')
+        .matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].length;
+      data.ids = ids;
+      data.duplicateIds = [];
+      for (const id of ids) {
+        if (novartisDescSeen.has(id)) data.duplicateIds.push({ id, firstPage: novartisDescSeen.get(id) });
+        else novartisDescSeen.set(id, page);
+      }
+    }
+    novartisDescProbe.push(data);
+  } catch (error) {
+    novartisDescProbe.push({ page, error: String(error?.message || error).slice(0, 160),
+      durationMs: Date.now() - started });
+  }
+  await new Promise(resolve => setTimeout(resolve, 250));
+}
+console.log('DELOLADAR_NOVARTIS_DESC_PROBE ' + JSON.stringify({
+  pages: novartisDescProbe, uniqueIds: novartisDescSeen.size,
+}));
+
+
 // Preveri stran 11 in isti podatkovni razpon kot stran 10,
 // razdeljen na dve manjši strani po 25. Brez pridobivanja podrobnosti oglasov.
 const euresUrl = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
