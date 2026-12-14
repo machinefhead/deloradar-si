@@ -28,7 +28,7 @@ async function readJson(response, maxBytes) {
 async function requestWithRetry(fetchImpl, url, init, maxBytes) {
   // Le en umirjen ponovni poskus pri začasni nedosegljivosti storitve.
   let response = await fetchImpl(url, init);
-  if ([502, 503, 504].includes(response.status)) {
+  if ([500, 502, 503, 504].includes(response.status)) {
     const retryAfter = Number(response.headers.get('retry-after'));
     const wait = Number.isFinite(retryAfter) && retryAfter > 0
       ? Math.min(retryAfter * 1000, 30_000) : 5_000;
