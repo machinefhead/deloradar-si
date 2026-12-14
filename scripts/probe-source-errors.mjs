@@ -87,19 +87,19 @@ for (let page = 0; page < 6; page++) {
       const html = await response.text();
       if (Buffer.byteLength(html) > 2_000_000) throw Error('Novartis: prevelik diagnostični seznam');
       const parsed = parseNovartisListing(html);
-      const tbody = html.match(/<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>/i)?.[1] || '';
-      const rows = [...tbody.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+      const tbody = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
+      const rows = [...tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
       const parsedIds = new Set(parsed.items.map(job => job.id));
       const diagnostics = rows.map(row => {
-        const titleCell = row.match(/<td\\b[^>]*class=["'][^"']*views-field-field-job-title[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i)?.[1] || '';
-        const countryCell = row.match(/<td\\b[^>]*class=["'][^"']*views-field-field-country[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i)?.[1] || '';
-        const href = titleCell.match(/<a\\b[^>]*href=["']([^"']+)["']/i)?.[1] || '';
-        const title = titleCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\\s+/g, ' ').trim();
-        const country = countryCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\\s+/g, ' ').trim();
+        const titleCell = row.match(/<td\b[^>]*class=["'][^"']*views-field-field-job-title[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] || '';
+        const countryCell = row.match(/<td\b[^>]*class=["'][^"']*views-field-field-country[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] || '';
+        const href = titleCell.match(/<a\b[^>]*href=["']([^"']+)["']/i)?.[1] || '';
+        const title = titleCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+        const country = countryCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
         let pathname = '';
         try { pathname = new URL(href, 'https://www.novartis.com').pathname; } catch {}
-        const id = pathname.match(/\\/req-(\\d{6,12})-/i)?.[1] || null;
-        const countryMatch = /\\bslovenij[ae]\\b|\\bslovenia\\b/i.test(country);
+        const id = pathname.match(/\/req-(\d{6,12})-/i)?.[1] || null;
+        const countryMatch = /\bslovenij[ae]\b|\bslovenia\b/i.test(country);
         const accepted = id ? parsedIds.has('novartis:' + id) : false;
         return { title: title.slice(0, 90), href: href.slice(0, 180), country: country.slice(0, 60),
           id, countryMatch, accepted,
