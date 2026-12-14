@@ -27,7 +27,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function requestEuresJson(fetchImpl, url, init, limit, wait, retryDelayMs) {
   let response = await fetchImpl(url, init);
   // Ponovi samo začasne napake strežnika. 401/403/429 se nikoli ne obidejo.
-  if ([502, 503, 504].includes(response.status)) {
+  if ([500, 502, 503, 504].includes(response.status)) {
     const retryAfter = Number(response.headers.get('retry-after'));
     const delay = Number.isFinite(retryAfter) && retryAfter > 0
       ? Math.min(retryAfter * 1000, 30_000) : retryDelayMs;
@@ -267,7 +267,7 @@ export function reuseRecentEuresJobs(previousJobs, now = Date.now(), maxAgeMs = 
 
 export async function fetchEuresAdditional(options = {}) {
   const { fetchImpl = fetch, pages = 1, startPage = 1, pageSize = 50,
-    maxDetails = 50, concurrency = 2, searchConcurrency = 4, pauseMs = 200,
+    maxDetails = 50, concurrency = 2, searchConcurrency = 1, pauseMs = 200,
     retryDelayMs = 5000, wait = sleep, sessionId = randomUUID(),
     existingJobs = [], previousCheckedAt = {}, now = Date.now() } = options;
   if (![pages, startPage, pageSize, maxDetails, concurrency, searchConcurrency, pauseMs, retryDelayMs].every(Number.isInteger) ||
