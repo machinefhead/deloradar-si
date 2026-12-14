@@ -9,6 +9,7 @@ import { PETROL_SOURCE, PETROL_URL } from './petrol.js';
 import { T2_SOURCE, T2_URL } from './t2.js';
 import { NOVARTIS_SOURCE, NOVARTIS_URL } from './novartis.js';
 import { TRENKWALDER_SOURCE, TRENKWALDER_URL } from './trenkwalder-search.js';
+import { MANPOWER_SOURCE, MANPOWER_URL } from './manpower.js';
 
 function mergeSourceSnapshot(baseline, result, target, now) {
   if (!Array.isArray(baseline?.jobs) || !baseline.jobs.length ||
@@ -43,7 +44,9 @@ function mergeSourceSnapshot(baseline, result, target, now) {
   const newSource = { ...olderSource,
     id: target.id, name: target.name, url: target.url,
     status: 'live', count: result.jobs.length, likelyDuplicates: duplicates.get(target.name) || 0,
-    [target.id]: result.progress, lastAttemptAt: now, lastSuccessAt: now, lastCheckedAt: now,
+    [target.id]: result.progress,
+    ...(target.detailProgress ? { detailProgress: result.progress } : {}),
+    lastAttemptAt: now, lastSuccessAt: now, lastCheckedAt: now,
     lastAttempts: 1, failureKind: null,
     captureStats: {
       runs: counter(oldStats.runs) + 1,
@@ -95,6 +98,24 @@ export function mergeMjobSnapshot(baseline, result, now = new Date().toISOString
   return mergeSourceSnapshot(baseline, result, { id: 'mjob', name: MJOB_SOURCE, url: MJOB_URL,
     plannedNames: [], validate: job => /^mjob:\d{4,9}$/.test(job.id) &&
       job.url === MJOB_URL + '/podrobnosti/' + job.id.slice(5) }, now);
+}
+
+export function mergeManpowerSnapshot(baseline, result, now = new Date().toISOString()) {
+  return mergeSourceSnapshot(baseline, result, {
+    id: 'manpower', name: MANPOWER_SOURCE, url: MANPOWER_URL,
+    plannedNames: [], detailProgress: true,
+    validate(job) {
+      try {
+        const url = new URL(job.url);
+        return /^manpower:\d{4,12}$/.test(job.id) &&
+          url.origin === 'https://www.manpower.si' &&
+          /^\/sl\/job-posts\/[a-z0-9/-]+$/i.test(url.pathname) &&
+          !url.search && !url.hash;
+      } catch {
+        return false;
+      }
+    },
+  }, now);
 }
 
 export function mergeKrkaSnapshot(baseline, result, now = new Date().toISOString()) {
