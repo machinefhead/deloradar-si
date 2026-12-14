@@ -15,7 +15,8 @@ assert.ok(Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 100,
 const fetched = await fetchPublicSnapshot({ url, timeoutMs: 60_000, maxBytes });
 const { snapshot, bytes: original, age: cacheAge, etag } = fetched;
 console.log('ZRSZ baseline: ' + JSON.stringify({
-  checkedAt: snapshot.checkedAt, lastUpdatedSources: snapshot.lastUpdatedSources || [],
+  checkedAt: snapshot.checkedAt, lastFullCheckedAt: snapshot.lastFullCheckedAt || snapshot.checkedAt,
+  lastUpdatedSources: snapshot.lastUpdatedSources || [],
   cacheAge: cacheAge || 'not-provided', etag: etag || 'not-provided',
 }));
 assert.ok(Array.isArray(snapshot.jobs) && Array.isArray(snapshot.sources) &&
@@ -38,13 +39,17 @@ if (pending > 0) {
       (checked.stats.errors > 0 && !checked.stats.verified && !checked.stats.mismatched)) {
     throw Error('ZRSZ: HTTP preverjanje je omejeno ali neuspešno, posnetka ne spreminjamo');
   }
-  const merged = mergeZrszVerifiedSnapshot(snapshot, checked.jobs);
-  if (merged.stats.changed > 0) bytes = Buffer.from(JSON.stringify(merged.data), 'utf8');
+  const now = new Date().toISOString();
+  const merged = mergeZrszVerifiedSnapshot(snapshot, checked.jobs, checked.stats, now);
+  if (merged.stats.changed > 0 || checked.stats.attempted > 0) {
+    bytes = Buffer.from(JSON.stringify(merged.data), 'utf8');
+  }
   console.log('ZRSZ ciljno: ' + JSON.stringify({
     pending, requested: checked.stats.attempted, confirmed: merged.stats.confirmed,
     mismatched: merged.stats.rejected, errors: checked.stats.errors,
     urgentSelected: checked.stats.urgentSelected, regularSelected: checked.stats.regularSelected,
-    totalJobs: snapshot.jobs.length, originalFullCheckedAt: snapshot.checkedAt,
+    totalJobs: snapshot.jobs.length,
+    originalFullCheckedAt: snapshot.lastFullCheckedAt || snapshot.checkedAt,
   }));
 } else {
   console.log('ZRSZ ciljno: ni čakajočih kandidatov, brez zahtevkov uradnemu portalu');
