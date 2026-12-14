@@ -43,6 +43,7 @@ const result = source === 'dm' ? await getDm().then(jobs => ({ jobs, progress: {
   source === 'a1' ? await getA1() : source === 'petrol' ? await getPetrol() :
   source === 't2' ? await getT2() : source === 'eures' ? await fetchEuresAdditional({
     pages: Number(process.env.EURES_PAGES || 65),
+    searchConcurrency: 2,
     maxDetails: Number(process.env.EURES_MAX_DETAILS || 100),
     existingJobs: previous.jobs || [],
     previousCheckedAt: previous.discovery?.euresCheckedAt || {},
