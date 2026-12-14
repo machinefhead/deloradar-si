@@ -1,4 +1,5 @@
 import { parseManpowerListings, parseManpowerDetails } from '../source/manpower.js';
+import { novartisPageUrl, parseNovartisListing } from '../source/novartis.js';
 
 // Omejeno preverjanje odziva javnih uradnih strani iz GitHub okolja.
 // Brez prijave, piškotkov, brskalnika ali obhajanja omejitev 403/429.
@@ -8,6 +9,9 @@ const candidates = [
   { id: 'agadoSecondary', url: 'https://www.agado.si/Jobs/HomeSearch' },
   { id: 'agadoLanding', url: 'https://www.agado.si/iskalci' },
   { id: 'agadoRobots', url: 'https://www.agado.si/robots.txt' },
+  { id: 'agadoNonWwwPrimary', url: 'https://agado.si/iskalci/69/prosta-delovna-mesta' },
+  { id: 'agadoNonWwwSecondary', url: 'https://agado.si/Jobs/HomeSearch' },
+  { id: 'agadoAlternate', url: 'https://www.agado.si/69/vsa-prosta-delovna-mesta' },
   { id: 't2', url: 'https://www.t-2.net/seznam-prostih-delovnih-mest' },
   { id: 't2Detail', url: 'https://www.t-2.net/prosto-delovno-mesto-inzenirka-za-it-sisteme-mz-0326' },
 ];
@@ -58,9 +62,65 @@ for (const item of candidates) {
   } catch(error) {
     console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify({
       id:item.id, error:String(error?.message||error).slice(0,160),
+      errorName:String(error?.name||'').slice(0,60),
+      causeCode:String(error?.cause?.code||error?.cause?.name||'').slice(0,80),
+      causeMessage:String(error?.cause?.message||'').slice(0,160),
       durationMs:Date.now()-started }));
   }
+
 }
+
+// Novartis: primerjaj surovo število vrstic z rezultatom parserja in izpiši le vrstice,
+// ki jih parser ni sprejel. Brez odpiranja podrobnosti ali izpisa opisov.
+const novartisProbe = [];
+for (let page = 0; page < 6; page++) {
+  const started = Date.now();
+  try {
+    const response = await fetch(novartisPageUrl(page), {
+      headers: { accept: 'text/html', 'user-agent': 'DeloRadar/0.1 (public job listing audit)' },
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = { id: 'novartisList', page, status: response.status,
+      durationMs: Date.now() - started,
+      type: String(response.headers.get('content-type') || '').slice(0, 100) };
+    if (response.status === 200 && data.type.includes('html')) {
+      const html = await response.text();
+      if (Buffer.byteLength(html) > 2_000_000) throw Error('Novartis: prevelik diagnostični seznam');
+      const parsed = parseNovartisListing(html);
+      const tbody = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
+      const rows = [...tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
+      const parsedIds = new Set(parsed.items.map(job => job.id));
+      const diagnostics = rows.map(row => {
+        const titleCell = row.match(/<td\b[^>]*class=["'][^"']*views-field-field-job-title[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] || '';
+        const countryCell = row.match(/<td\b[^>]*class=["'][^"']*views-field-field-country[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] || '';
+        const href = titleCell.match(/<a\b[^>]*href=["']([^"']+)["']/i)?.[1] || '';
+        const title = titleCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+        const country = countryCell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+        let pathname = '';
+        try { pathname = new URL(href, 'https://www.novartis.com').pathname; } catch {}
+        const id = pathname.match(/\/req-(\d{6,12})-/i)?.[1] || null;
+        const countryMatch = /\bslovenij[ae]\b|\bslovenia\b/i.test(country);
+        const accepted = id ? parsedIds.has('novartis:' + id) : false;
+        return { title: title.slice(0, 90), href: href.slice(0, 180), country: country.slice(0, 60),
+          id, countryMatch, accepted,
+          reason: accepted ? null : (!href ? 'missing-link' : (!id ? 'url-pattern' : (!countryMatch ? 'country-filter' : 'parser-filter'))) };
+      });
+      data.bytes = Buffer.byteLength(html);
+      data.rawRows = rows.length;
+      data.parsedItems = parsed.items.length;
+      data.reportedTotal = parsed.total;
+      data.reportedPages = parsed.pages;
+      data.unparsedRows = diagnostics.filter(item => !item.accepted).slice(0, 5);
+    }
+    novartisProbe.push(data);
+  } catch (error) {
+    novartisProbe.push({ id: 'novartisList', page, error: String(error?.message || error).slice(0, 160),
+      causeCode: String(error?.cause?.code || error?.cause?.name || '').slice(0, 80),
+      durationMs: Date.now() - started });
+  }
+  await new Promise(resolve => setTimeout(resolve, 250));
+}
+console.log('DELOLADAR_NOVARTIS_LISTING_PROBE ' + JSON.stringify(novartisProbe));
 
 // Preveri stran 11 in isti podatkovni razpon kot stran 10,
 // razdeljen na dve manjši strani po 25. Brez pridobivanja podrobnosti oglasov.
