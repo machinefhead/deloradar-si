@@ -80,8 +80,8 @@ export async function getPublicTrenkwalder({ fetchImpl = fetch } = {}) {
     throw Error('Trenkwalder: neznan odjemalec');
   }
   const client = await request(scriptUrl.href);
-  // V njihovi javni JS kodi sta dva različno omejena ključa. Uporabimo
-  // Next.js minifies the function name (currently `ef`). The first public key pair is the search-only key; the second is analytics.
+  // V javnem paketu sta dva ključa: prvi je search-only, drugi analitični.
+  // Next.js funkcijo minificira (trenutno `ef`), zato ne vežemo na njeno ime.
   const searchKey = client.match(/[A-Za-z_$][\w$]*\s*\(\s*["']02IH9HMLGA["']\s*,\s*["']([a-f\d]{32})["']\s*\)/i)?.[1];
   if (!searchKey) throw Error('Trenkwalder: javni iskalni ključ ni dosegljiv');
   const all = [];
