@@ -84,15 +84,41 @@ const fetchImpl = async url => {
   return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' }, text: async () => content[url] };
 };
 const now = Date.parse('2026-11-25T12:00:00Z');
-const live = await getManpower({ fetchImpl, now, maxDetails: 2 });
+let liveProgress;
+const live = await getManpower({ fetchImpl, now, maxDetails: 2, onProgress: progress => { liveProgress = progress; } });
 assert.equal(live.length, 2);
 assert.equal(live[0].description.startsWith('• Vzdrževanje'), true);
 assert.equal(live[0].detailsFetchedAt, new Date(now).toISOString());
 assert.equal(requested.length, 4, 'Dve strani seznama in dva neposredna HTTP opisa');
+assert.deepEqual(liveProgress, { attempted: 2, updated: 2, cached: 0, failed: 0,
+  deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} });
 requested = [];
-const cached = await getManpower({ fetchImpl, now: now + 86_400_000, previous: live, maxDetails: 2 });
+let cachedProgress;
+const cached = await getManpower({ fetchImpl, now: now + 86_400_000, previous: live, maxDetails: 2,
+  onProgress: progress => { cachedProgress = progress; } });
 assert.equal(cached.length, 2);
 assert.equal(requested.length, 2, 'Nespremenjenih opisov ne prenašamo znova');
+assert.deepEqual(cachedProgress, { attempted: 0, updated: 0, cached: 2, failed: 0,
+  deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} });
+
+let failedProgress;
+const failedFetch = async url => {
+  if (url === 'https://www.manpower.si/sl/delovna-mesta?page=0') {
+    return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' },
+      text: async () => first + second };
+  }
+  if (url === 'https://www.manpower.si/sl/delovna-mesta?page=1') {
+    return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' }, text: async () => '' };
+  }
+  return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' },
+    text: async () => detail.replace('Sistemski inženir m/ž', 'Drug naziv') };
+};
+await getManpower({ fetchImpl: failedFetch, now, maxDetails: 2,
+  onProgress: progress => { failedProgress = progress; } });
+assert.equal(failedProgress.failed, 2);
+assert.equal(failedProgress.remaining, 2);
+assert.equal(failedProgress.failuresByKind['parser-mismatch'], 2);
+
 await assert.rejects(getManpower({ fetchImpl, maxPages: 1, maxDetails: 0 }), /straničenje ni končano/,
   'Nepopolnega straničenja ne označimo kot uspešen vir');
 console.log('OK: Manpower programatsko straničenje, natančni URL-ji, varni opisi in predpomnilnik');
