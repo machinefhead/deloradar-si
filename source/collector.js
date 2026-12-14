@@ -372,7 +372,7 @@ export function parseAgadoListings(html) {
 // Največ dve GET zahtevi; neuspeh ohrani oglase prek collectWithRetry.
 function assertAgadoPublicHtml(html) {
   const text = String(html || '');
-  if (/One moment,\\s*please|cf-chl-|__cf_chl_|challenge-platform|verify you are human|request is being verified/i.test(text)) {
+  if (/One moment,\s*please|cf-chl-|__cf_chl_|challenge-platform|verify you are human|request is being verified/i.test(text)) {
     throw Error('Agado: Cloudflare anti-bot challenge (HTTP 200); cached listings retained');
   }
   return text;
@@ -391,7 +391,7 @@ export async function getAgado({ fetchText = getText, pauseMs = 500 } = {}) {
     if (jobs.length) return jobs;
     primaryFailure = new Error('Agado: primarni seznam ne vsebuje prepoznanih oglasov');
   } catch (error) {
-    if (!/(?:^|[^\\d])5\\d\\d(?:[^\\d]|$)|timeout|aborted|fetch failed/i.test(String(error?.message || error))) {
+    if (!/(?:^|[^\d])5\d\d(?:[^\d]|$)|timeout|aborted|fetch failed/i.test(String(error?.message || error))) {
       throw error;
     }
     primaryFailure = error;
