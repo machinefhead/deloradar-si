@@ -123,7 +123,7 @@ try {
   });
   const result = {
     id: 'manpowerList', status: listResponse.status,
-    durationMs: Date.now() - started,
+    durationMs: Date.now() - manpowerStarted,
     type: String(listResponse.headers.get('content-type') || '').slice(0, 100),
   };
   if (listResponse.status === 200 && result.type.includes('html')) {
