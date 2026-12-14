@@ -151,7 +151,7 @@ export function mergeTrenkwalderSnapshot(baseline, result, now = new Date().toIS
         const url = new URL(job.url);
         return job.id === `trenkwalder:${job.url}` &&
           url.origin === 'https://si.trenkwalder.com' &&
-          /^\\/jobs\\/a0t[a-z0-9]{12,20}$/i.test(url.pathname) &&
+          /^\/jobs\/a0t[a-z0-9]{12,20}$/i.test(url.pathname) &&
           Boolean(job.description || job.requirements);
       } catch {
         return false;
