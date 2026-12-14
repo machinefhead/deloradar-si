@@ -3,6 +3,8 @@ import { parseStudentWorkPage, getStudentWork } from '../source/student-work.js'
 import { ATS_BOARDS, getPublicAtsBoard } from '../source/public-ats.js';
 import { WORKABLE_BOARDS, getPublicWorkableBoard, parseWorkableJobs } from '../source/workable.js';
 import { jobPostingDetails } from '../source/job-details.js';
+import { parseIskraemecoDetail } from '../source/iskraemeco.js';
+import { getPublicTrenkwalder } from '../source/trenkwalder-search.js';
 import { parseNovaPriloznostJob } from '../source/next-sources.js';
 import { getCompeto } from '../source/competo.js';
 import { getCeltra, parseCeltraFeed } from '../source/celtra.js';
@@ -211,4 +213,73 @@ assert.equal(requestedCompeto.length, 2, 'En seznam in ena podrobnost');
 const cachedCompeto = await getCompeto({ previous: competoJobs, fetchImpl: competoFetch, now: competoNow + 86_400_000 });
 assert.equal(requestedCompeto.length, 3, 'Sveže opise uporabimo iz predpomnilnika');
 assert.equal(cachedCompeto[0].description, competoJobs[0].description);
+
+const iskraemecoJob = {
+  id: 'iskraemeco:/sl/career-position/vodja-servisnega-oddelka-elektronike/',
+  source: 'Iskraemeco',
+  company: 'Iskraemeco',
+  title: 'Vodja servisnega oddelka elektronike (m/ž)',
+  url: 'https://iskraemeco.com/sl/career-position/vodja-servisnega-oddelka-elektronike/',
+};
+const iskraemecoHtml = [
+  '<link href="https://iskraemeco.com/sl/career-position/vodja-servisnega-oddelka-elektronike/" rel="canonical">',
+  '<meta content="Vodja servisnega oddelka elektronike (m/ž) - Iskraemeco Corpo" property="og:title">',
+  '<h1>Vodja servisnega oddelka elektronike (m/ž)</h1>',
+  '<h5>Lokacija: Kranj, Slovenija</h5>',
+  '<section class="sc-general : sc-two-col-module"><h2>Odgovornosti</h2>',
+  '<p>Vodenje servisnega oddelka, koordinacija servisnih aktivnosti, mentoriranje sodelavcev ter diagnostika in odpravljanje napak na elektronskih sklopih.</p></section>',
+].join('\n');
+const parsedIskraemeco = parseIskraemecoDetail(iskraemecoHtml, iskraemecoJob);
+assert.equal(parsedIskraemeco.location, 'Kranj');
+assert.match(parsedIskraemeco.description, /Vodenje servisnega oddelka/);
+assert.throws(() => parseIskraemecoDetail(
+  iskraemecoHtml.replace('vodja-servisnega-oddelka-elektronike/', 'druga-vloga/'),
+  iskraemecoJob), /kanonična povezava/);
+assert.throws(() => parseIskraemecoDetail(iskraemecoHtml,
+  { ...iskraemecoJob, title: 'Druga vloga' }), /naslov podrobnosti/);
+
+
+const trenkwalderHit = {
+  publishingStatus: 'Published',
+  country: 'SI',
+  objectID: 'a0t123456789012',
+  web: {
+    jobUrl: 'https://si.trenkwalder.com/jobs/a0t123456789012',
+    jobAdDate: '2026-12-10',
+  },
+  jobObject: { title: 'Sodelavec v proizvodnji', jobCategory: [] },
+  jobLocation: { location: 'Maribor' },
+  jobParams: { endDate: '2026-12-31' },
+  jobContent: {
+    companyInformation: 'Trenkwalder Slovenija.',
+    jobDescription: 'Delo v proizvodnji in sodelovanje z ekipo.',
+    jobRequirements: 'Natančnost in zanesljivost.',
+    compensationBenefits: 'Urejeni delovni pogoji.',
+  },
+  jobInfo: { hoursPerWeek: 40, publishSalary: false },
+};
+const trenkwalderRequests = [];
+const trenkwalderJobs = await getPublicTrenkwalder({ fetchImpl: async (url, options = {}) => {
+  trenkwalderRequests.push({ url: String(url), method: options.method || 'GET' });
+  if (String(url) === 'https://si.trenkwalder.com/jobs') {
+    return new Response('<script src="/_next/static/chunks/pages/_app-test.js"></script>',
+      { status: 200, headers: { 'content-type': 'text/html' } });
+  }
+  if (String(url).endsWith('/_app-test.js')) {
+    return new Response('em ( "02IH9HMLGA" , "0123456789abcdef0123456789abcdef" );',
+      { status: 200, headers: { 'content-type': 'application/javascript' } });
+  }
+  if (String(url).includes('/1/indexes/')) {
+    return new Response(JSON.stringify({ nbHits: 1, hits: [trenkwalderHit] }),
+      { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  throw Error('Unexpected Trenkwalder request');
+} });
+assert.equal(trenkwalderJobs.length, 1);
+assert.equal(trenkwalderJobs[0].title, 'Sodelavec v proizvodnji');
+assert.equal(trenkwalderJobs[0].location, 'Maribor');
+assert.match(trenkwalderJobs[0].description, /Delo v proizvodnji/);
+assert.match(trenkwalderJobs[0].requirements, /Natančnost/);
+assert.equal(trenkwalderRequests.length, 3, 'En javni seznam, en JS paket in en Algolia iskalni odgovor');
+
 console.log('OK: študentski HTML, Greenhouse/Lever/Competo JSON, polni opis, plača in tuje lokacije');

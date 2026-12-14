@@ -10,6 +10,39 @@ function shortText(html) {
   return readableJobText(html || '').replace(/\s+/g, ' ').trim();
 }
 
+function htmlAttribute(tag, name) {
+  for (const match of String(tag || '').matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    if (match[1].toLowerCase() === name.toLowerCase()) return match[2] ?? match[3] ?? '';
+  }
+  return '';
+}
+
+function canonicalUrl(html, base) {
+  const tag = [...String(html).matchAll(/<link\b[^>]*>/gi)].map(match => match[0])
+    .find(value => /\brel\s*=\s*["']canonical["']/i.test(value));
+  const href = htmlAttribute(tag, 'href');
+  if (!href) return '';
+  try {
+    const url = new URL(href, base);
+    url.search = '';
+    url.hash = '';
+    return url.href.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function metaProperty(html, property) {
+  const tag = [...String(html).matchAll(/<meta\b[^>]*>/gi)].map(match => match[0])
+    .find(value => htmlAttribute(value, 'property').toLowerCase() === property.toLowerCase());
+  return htmlAttribute(tag, 'content');
+}
+
+function normalizedTitle(value) {
+  return shortText(value).toLocaleLowerCase('sl')
+    .replace(/\s*(?:[-–—|]\s*)?iskraemeco(?:\s+corpo)?$/i, '').trim();
+}
+
 function deadlineFrom(text) {
   const match = text.match(/\bRok prijave\s*:?\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(20\d{2})\b/i);
   return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : '';
@@ -33,11 +66,20 @@ export function parseIskraemecoList(html, now = new Date().toISOString().slice(0
 }
 
 export function parseIskraemecoDetail(html, job) {
-  const canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i)?.[1];
-  const originalTitle = shortText(html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i)?.[1]);
-  if (canonical !== job.url || originalTitle.toLowerCase() !== job.title.toLowerCase()) {
-    throw Error('Iskraemeco: podrobnosti ne ustrezajo razpisu');
+  const canonical = canonicalUrl(html, job.url);
+  const expected = new URL(job.url);
+  expected.search = '';
+  expected.hash = '';
+  const expectedCanonical = expected.href.replace(/\/+$/, '');
+  const originalTitle = metaProperty(html, 'og:title');
+  const headingTitles = [...String(html).matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)]
+    .map(match => shortText(match[1]));
+  const titleMatches = [originalTitle, ...headingTitles]
+    .some(value => normalizedTitle(value) === normalizedTitle(job.title));
+  if (!canonical || canonical !== expectedCanonical) {
+    throw Error('Iskraemeco: kanonična povezava ne ustreza oglasu');
   }
+  if (!titleMatches) throw Error('Iskraemeco: naslov podrobnosti ne ustreza oglasu');
   const location = shortText(html.match(/<h5>\s*(?:Lokacija|Location):\s*([^<]+)<\/h5>/i)?.[1]);
   if (!/\bSlovenija\b|\bSlovenia\b/i.test(location)) return null;
   const sections = [...html.matchAll(/<section class="sc-general : sc-two-col-module[^\"]*"[^>]*>([\s\S]*?)<\/section>/gi)]

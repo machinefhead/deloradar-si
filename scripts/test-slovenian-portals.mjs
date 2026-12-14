@@ -91,7 +91,7 @@ const enrichedIskra = parseIskraemecoDetail(iskraDetail, iskraJobs[0]);
 assert.equal(enrichedIskra.location, 'Kranj');
 assert.match(enrichedIskra.description, /Razvoj in preverjanje/);
 assert.deepEqual(await getIskraemeco({ now, fetchText: async url => url.endsWith('/odprta-delovna-mesta/') ? iskraemecoHtml : iskraDetail }), [enrichedIskra]);
-assert.throws(() => parseIskraemecoDetail(iskraDetail, { ...iskraJobs[0], title: 'Drug oglas' }), /ne ustrezajo/);
+assert.throws(() => parseIskraemecoDetail(iskraDetail, { ...iskraJobs[0], title: 'Drug oglas' }), /naslov podrobnosti/);
 assert.throws(() => parseIskraemecoList('<p>Stran se je spremenila</p>'), /ni prepoznan/);
 
 console.log('Slovenski portali: IZS, Hidria, LTH, Telkom, PSE in Iskraemeco uspešni.');

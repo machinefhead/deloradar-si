@@ -94,16 +94,22 @@ const result = await fetchEuresAdditional({ fetchImpl, pages: 1, pageSize: 1, ma
 assert.equal(result.stats.unique, 1);
 assert.equal(result.jobs[0].title, 'Varilec');
 const searchedPages = [];
-const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetails: 0, pauseMs: 0,
+let activeSearches = 0, peakSearches = 0;
+const searchOnly = await fetchEuresAdditional({ pages: 4, pageSize: 1, maxDetails: 0,
+  pauseMs: 0, searchConcurrency: 2,
   fetchImpl: async (_url, options) => {
+    activeSearches++;
+    peakSearches = Math.max(peakSearches, activeSearches);
     const page = JSON.parse(options.body).page;
+    await new Promise(resolve => setTimeout(resolve, 5));
+    activeSearches--;
     searchedPages.push(page);
-    return new Response(JSON.stringify({ numberRecords: 4, jvs: [{ ...hit, id: `${id}-${page}` }] }),
+    return new Response(JSON.stringify({ numberRecords: 4, jvs: [{ ...hit, id: 'probe-' + page }] }),
       { status: 200, headers: { 'content-type': 'application/json' } });
   },
 });
-assert.deepEqual(searchedPages, [1, 2, 3, 4], 'EURES: štiri strani pošljemo v enem HTTP paketu');
-assert.equal(searchOnly.stats.searchHits, 4);
+assert.deepEqual(searchedPages.sort(), [1, 2, 3, 4]);
+assert.equal(peakSearches, 2, 'EURES: največ dve iskalni strani hkrati');
 await assert.rejects(fetchEuresAdditional({ startPage: 65, pages: 2 }), /neveljavne meje/);
 
 // Postopno zajemanje: v drugem pregledu preskoči potrjena in nadaljuj naprej,

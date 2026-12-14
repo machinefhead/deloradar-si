@@ -880,7 +880,7 @@ async function collect() {
       console.log('DeloRadar: EURES ' + recent.length + ' svežih oglasov iz prejšnjega zajema (brez novih HTTP poizvedb).');
       return recent;
     }
-    const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100,
+    const result = await fetchEuresAdditional({ pages: 65, maxDetails: 100, searchConcurrency: 2,
       existingJobs: baseline.jobs || [],
       previousCheckedAt: baseline.discovery?.euresCheckedAt || {} });
     console.log('DeloRadar: EURES HTTP ' + result.stats.searchHits + ' zadetkov, ' + result.stats.unique +
