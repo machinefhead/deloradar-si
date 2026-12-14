@@ -120,10 +120,10 @@ const fallback = await getNovartis({ maxDetails: 2, maxPages: 2, pauseMs: 0,
     return detail(n);
   } });
 assert.ok(fallbackCalls.includes(novartisPageUrl(1, 'asc')));
-assert.equal(fallback.output.progress.listed, 11);
-assert.equal(fallback.output.progress.total, 11);
-assert.equal(fallback.output.progress.primaryDuplicateRows, 1);
-assert.equal(fallback.output.progress.sortFallbackPages, 2);
+assert.equal(fallback.progress.listed, 11);
+assert.equal(fallback.progress.total, 11);
+assert.equal(fallback.progress.primaryDuplicateRows, 1);
+assert.equal(fallback.progress.sortFallbackPages, 2);
 
 await assert.rejects(getNovartis({ maxPages: 1, maxDetails: 1, pauseMs: 0,
   now, fetchText: async () => first }), /preveč strani/);
