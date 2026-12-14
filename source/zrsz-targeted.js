@@ -68,7 +68,8 @@ export function mergeZrszVerifiedSnapshot(
       ? verificationStats.attempted : confirmed + rejected,
     confirmed, mismatched: rejected,
     errors: Number(verificationStats.errors || 0),
-    pendingBefore: Number.isInteger(verificationStats.pending) ? verificationStats.pending : null,
+    pendingBefore: Number.isInteger(verificationStats.pendingJobs) ? verificationStats.pendingJobs :
+      (Number.isInteger(verificationStats.pending) ? verificationStats.pending : null),
     pendingAfter, totalConfirmed, totalPending: pendingAfter,
     totalMismatched, noCandidate, totalJobs: zrszJobs.length,
     urgentSelected: Number(verificationStats.urgentSelected || 0),
