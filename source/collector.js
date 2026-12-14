@@ -824,7 +824,7 @@ async function collect() {
   if (cached && Date.now() - cachedAt < CACHE_MS) return cached;
   previousSnapshotPromise = undefined;
   const baseline = await previousSnapshot();
-  let zrszDiagnostics, linkedinResult, mjobResult, krkaResult, telekomResult, a1Result, novartisResult;
+  let zrszDiagnostics, linkedinResult, mjobResult, krkaResult, telekomResult, a1Result, novartisResult, manpowerProgress;
   const collectors = [
     () => getOptius(), () => getKariera(), () => getGov(), () => getAtama(),
     () => getPublicTrenkwalder(), () => getAgado(), () => getAdecco(), () => getRekruter(),
@@ -840,6 +840,7 @@ async function collect() {
   });
   collectors.push(() => getDm({ previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_DM_LIMIT', 8) }), () => getNovaPriloznost(), () => getManpower({
     previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_MANPOWER_LIMIT', 20),
+    onProgress: progress => { manpowerProgress = progress; },
   }), () => getWhc({ previous: baseline.jobs || [], maxDetails: detailLimit('DETAIL_WHC_LIMIT', 24) }),
   () => getStudentWork(), () => getCompeto({ previous: baseline.jobs || [] }), () => getCeltra(),
   () => getIzs(), () => getHidria(), () => getLthCastings(), () => getTelkom(), () => getPse(),
@@ -904,6 +905,7 @@ async function collect() {
   for (const s of merged.sources) {
     if (s.status !== 'live') continue;
     if (s.id === 'zrsz' && zrszDiagnostics) s.zrsz = zrszDiagnostics;
+    if (s.id === 'manpower' && manpowerProgress) s.detailProgress = manpowerProgress;
     if (s.id === 'mjob' && mjobResult) s.mjob = mjobResult.progress;
     if (s.id === 'krka' && krkaResult) s.krka = krkaResult.progress;
     if (s.id === 'telekom' && telekomResult) s.telekom = telekomResult.progress;

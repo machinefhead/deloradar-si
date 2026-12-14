@@ -38,6 +38,36 @@ assert.match(parsed.description, /Vzdrževanje strežnikov/);
 assert.match(parsed.requirements, /poznavanje Linuxa/);
 assert.match(parsed.benefits, /Fleksibilen delovni čas/);
 assert.doesNotMatch(JSON.stringify(parsed), /040 123 456/, 'Osebnih kontaktnih številk iz CTA ne shranjujemo');
+
+const modernPosting = {
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: 'Sistemski inženir m/ž',
+  description: '<p>Celovit opis delovnega mesta z vzdrževanjem strežnikov in poslovnih aplikacij.</p>',
+  datePosted: '2026-11-20',
+  identifier: { '@type': 'PropertyValue', value: '314857' },
+  experienceRequirements: '3-5 let delovnih izkušenj',
+};
+const modernDetail = [
+  '<div class="job-posts-page"><h1>Sistemski inženir m/ž</h1>',
+  '<script type="application/ld+json">' + JSON.stringify(modernPosting) + '</script>',
+  '<h6>O delovnem mestu</h6><p>Samostojno delo pri razvoju in vzdrževanju informacijskih sistemov.</p>',
+  '<h6>Naloge in odgovornosti</h6><ul><li>Vzdrževanje strežnikov in omrežij.</li><li>Skrb za varnost sistemov.</li></ul>',
+  '<h6>Zahteve in zaželene izkušnje</h6><p>Dobro poznavanje Linuxa in vsaj tri leta izkušenj.</p>',
+  '<h6>Ponudba in ugodnosti</h6><p>Fleksibilen delovni čas in dodatno izobraževanje.</p>',
+  '<h6>Vaši podatki</h6><form><input value="oseba@example.com"><input value="040 123 456"></form>',
+  '<h6>Soglasja</h6><p>Osebni podatki</p></div>',
+].join('');
+const modernParsed = parseManpowerDetails(modernDetail, listed[0]);
+assert.match(modernParsed.description, /Celovit opis delovnega mesta/);
+assert.match(modernParsed.responsibilities, /Vzdrževanje strežnikov/);
+assert.match(modernParsed.requirements, /poznavanje Linuxa/);
+assert.match(modernParsed.benefits, /Fleksibilen delovni čas/);
+assert.match(modernParsed.experience, /3-5 let delovnih izkušenj/);
+assert.equal(modernParsed.date, '2026-11-20T00:00:00.000Z');
+assert.doesNotMatch(JSON.stringify(modernParsed), /oseba@example\.com|040 123 456/,
+  'Novi parser ne sme zajeti podatkov iz prijavnega obrazca');
+
 assert.equal(parseManpowerDetails(detail.replace('Sistemski inženir m/ž', 'Drug naziv'), listed[0]), null,
   'Podrobnosti napačnega oglasa se ne pripojijo');
 
@@ -54,15 +84,41 @@ const fetchImpl = async url => {
   return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' }, text: async () => content[url] };
 };
 const now = Date.parse('2026-11-25T12:00:00Z');
-const live = await getManpower({ fetchImpl, now, maxDetails: 2 });
+let liveProgress;
+const live = await getManpower({ fetchImpl, now, maxDetails: 2, onProgress: progress => { liveProgress = progress; } });
 assert.equal(live.length, 2);
 assert.equal(live[0].description.startsWith('• Vzdrževanje'), true);
 assert.equal(live[0].detailsFetchedAt, new Date(now).toISOString());
 assert.equal(requested.length, 4, 'Dve strani seznama in dva neposredna HTTP opisa');
+assert.deepEqual(liveProgress, { attempted: 2, updated: 2, cached: 0, failed: 0,
+  deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} });
 requested = [];
-const cached = await getManpower({ fetchImpl, now: now + 86_400_000, previous: live, maxDetails: 2 });
+let cachedProgress;
+const cached = await getManpower({ fetchImpl, now: now + 86_400_000, previous: live, maxDetails: 2,
+  onProgress: progress => { cachedProgress = progress; } });
 assert.equal(cached.length, 2);
 assert.equal(requested.length, 2, 'Nespremenjenih opisov ne prenašamo znova');
+assert.deepEqual(cachedProgress, { attempted: 0, updated: 0, cached: 2, failed: 0,
+  deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} });
+
+let failedProgress;
+const failedFetch = async url => {
+  if (url === 'https://www.manpower.si/sl/delovna-mesta?page=0') {
+    return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' },
+      text: async () => first + second };
+  }
+  if (url === 'https://www.manpower.si/sl/delovna-mesta?page=1') {
+    return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' }, text: async () => '' };
+  }
+  return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' },
+    text: async () => detail.replace('Sistemski inženir m/ž', 'Drug naziv') };
+};
+await getManpower({ fetchImpl: failedFetch, now, maxDetails: 2,
+  onProgress: progress => { failedProgress = progress; } });
+assert.equal(failedProgress.failed, 2);
+assert.equal(failedProgress.remaining, 2);
+assert.equal(failedProgress.failuresByKind['parser-mismatch'], 2);
+
 await assert.rejects(getManpower({ fetchImpl, maxPages: 1, maxDetails: 0 }), /straničenje ni končano/,
   'Nepopolnega straničenja ne označimo kot uspešen vir');
 console.log('OK: Manpower programatsko straničenje, natančni URL-ji, varni opisi in predpomnilnik');

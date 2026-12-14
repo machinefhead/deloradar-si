@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot } from '../source/incremental.js';
 import { MJOB_SOURCE, MJOB_URL } from '../source/mjob.js';
 import { KRKA_SOURCE, KRKA_URL } from '../source/krka.js';
 import { TELEKOM_SOURCE, TELEKOM_URL } from '../source/telekom.js';
@@ -8,6 +8,7 @@ import { PETROL_SOURCE, PETROL_URL } from '../source/petrol.js';
 import { T2_SOURCE, T2_URL } from '../source/t2.js';
 import { NOVARTIS_SOURCE, NOVARTIS_URL } from '../source/novartis.js';
 import { TRENKWALDER_SOURCE, TRENKWALDER_URL } from '../source/trenkwalder-search.js';
+import { MANPOWER_SOURCE, MANPOWER_URL } from '../source/manpower.js';
 
 const previous = { jobs: [{ id: 'optius:A', source: 'Optius', title: 'Prodaja',
   url: 'https://www.optius.com/a', company: 'ABC', location: 'Maribor', duplicateGroup: 'staro' }],
@@ -248,6 +249,33 @@ assert.throws(() => mergeEuresSnapshot(novartisMerged,
     checkedAt: euresState, stats: { searchHits: 1 } }), /neveljaven/);
 assert.throws(() => mergeEuresSnapshot(novartisMerged,
   { jobs: [], checkedAt: euresState, stats: { searchHits: 1 } }), /ni uspešno/);
+
+const manpowerJob = {
+  id: 'manpower:316772', source: MANPOWER_SOURCE, company: MANPOWER_SOURCE,
+  title: 'Višji predstavnik za farmacevtske izdelke m/ž', location: 'Slovenija',
+  description: 'Celovit opis delovnega mesta z nalogami, zahtevami in ponudbo.',
+  summary: 'Strokovno delo na področju farmacevtskih izdelkov.',
+  date: '2026-12-10',
+  url: 'https://www.manpower.si/sl/job-posts/slovenija/visji-predstavnik-za-farmacevtske-izdelke-mz',
+};
+const manpowerProgress = { attempted: 1, updated: 1, cached: 0, failed: 0,
+  deferred: 0, remaining: 0, accessLimited: false, failuresByKind: {} };
+const manpowerMerged = mergeManpowerSnapshot(previous,
+  { jobs: [manpowerJob], progress: manpowerProgress }, '2026-12-14T22:00:00Z');
+assert.equal(manpowerMerged.jobs.length, 2);
+assert.equal(manpowerMerged.sources.find(s => s.id === 'manpower').url, MANPOWER_URL);
+assert.equal(manpowerMerged.sources.find(s => s.id === 'manpower').count, 1);
+assert.deepEqual(manpowerMerged.sources.find(s => s.id === 'manpower').detailProgress, manpowerProgress);
+assert.deepEqual(manpowerMerged.lastUpdatedSources, ['manpower']);
+assert.equal(manpowerMerged.lastFullCheckedAt, previous.checkedAt);
+assert.equal(manpowerMerged.captureMode, 'incremental');
+const preservedOptius = manpowerMerged.jobs.find(job => job.source === 'Optius');
+assert.equal(preservedOptius.id, previous.jobs[0].id);
+assert.equal(preservedOptius.url, previous.jobs[0].url);
+assert.equal(preservedOptius.description, previous.jobs[0].description);
+assert.throws(() => mergeManpowerSnapshot(previous,
+  { jobs: [{ ...manpowerJob, url: 'https://evil.example/sl/job-posts/invalid' }], progress: manpowerProgress }),
+  /neveljaven/);
 
 console.log('Ciljni zajem: stari oglasi, viri, opis, načrti in datum polnega zajema ostanejo ohranjeni.');
 
