@@ -24,19 +24,43 @@ async function json(response, limit = 3_000_000) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+const TRANSIENT_EURES_NETWORK_CODES = new Set([
+  'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ECONNREFUSED',
+  'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
+]);
+
+function isTransientEuresNetworkError(error) {
+  for (let current = error, depth = 0; current && depth < 4; current = current.cause, depth++) {
+    if (current.name === 'TimeoutError' || TRANSIENT_EURES_NETWORK_CODES.has(current.code)) return true;
+  }
+  return false;
+}
+
 async function requestEuresJson(fetchImpl, url, init, limit, wait, retryDelayMs) {
-  // Največ trije ponovni poskusi samo za začasne 5xx. 401/403/429 se ne ponavljajo.
+  // Največ trije ponovni poskusi za začasne 5xx ali omrežne prekinitve.
+  // Vsak poskus dobi nov timeout signal; 401/403/429 se ne ponavljajo.
   for (let retry = 0; ; retry++) {
-    const response = await fetchImpl(url, init);
-    if (![500, 502, 503, 504].includes(response.status) || retry >= 3) {
-      return json(response, limit);
+    let response;
+    try {
+      response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(30_000) });
+      if ([500, 502, 503, 504].includes(response.status)) {
+        if (retry >= 3) return json(response, limit);
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 30_000)
+          : Math.min(retryDelayMs * (2 ** retry), 30_000);
+        try { await response.body?.cancel(); } catch {}
+        await wait(delay);
+        continue;
+      }
+      return await json(response, limit);
+    } catch (error) {
+      if (!isTransientEuresNetworkError(error) || retry >= 3) throw error;
+      try { await response?.body?.cancel(); } catch {}
+      await wait(Math.min(retryDelayMs * (2 ** retry), 30_000));
     }
-    const retryAfter = Number(response.headers.get('retry-after'));
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 30_000)
-      : Math.min(retryDelayMs * (2 ** retry), 30_000);
-    try { await response.body?.cancel(); } catch {}
-    await wait(delay);
   }
 }
 
@@ -291,7 +315,7 @@ export async function fetchEuresAdditional(options = {}) {
     const results = await Promise.all(batch.map(async page => {
       try {
         return await requestEuresJson(fetchImpl, SEARCH, {
-          method: 'POST', signal: AbortSignal.timeout(30000),
+          method: 'POST',
           headers: { accept: 'application/json', 'content-type': 'application/json' },
           body: JSON.stringify(payload(page, pageSize, sessionId)),
         }, 3_000_000, wait, retryDelayMs);
@@ -329,7 +353,7 @@ export async function fetchEuresAdditional(options = {}) {
       try {
         const detail = await requestEuresJson(fetchImpl,
           BASE + '/jv/id/' + encodeURIComponent(hit.id) + '?requestLang=sl', {
-            headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000),
+            headers: { accept: 'application/json' },
           }, 500_000, wait, retryDelayMs);
         if (detail.id !== hit.id) throw Error('EURES: neujemajoč ID');
         // Preverjeni ID zabeležimo tudi, če je oglas pozneje izločen kot
