@@ -126,11 +126,15 @@ export function parseManpowerDetails(html, listing) {
   const posting = manpowerJobPosting(html, listing);
   const schema = posting ? jobPostingDetails(posting) : {};
   const sections = manpowerHeadingSections(html);
-  const descriptionParts = [
-    sections.description, sections.summary, sections.responsibilities, sections.requirements, sections.benefits,
-  ].filter(Boolean);
-  const sectionDescription = descriptionParts.join('\n\n').slice(0, 20_000);
-  const description = stripManpowerContacts(schema.description || sections.description || sectionDescription);
+  const descriptionParts = [];
+  for (const value of [schema.description, sections.description, sections.summary,
+    sections.responsibilities, sections.requirements, sections.benefits]) {
+    const safe = stripManpowerContacts(value || '');
+    if (safe && !descriptionParts.some(existing => existing.includes(safe) || safe.includes(existing))) {
+      descriptionParts.push(safe);
+    }
+  }
+  const description = descriptionParts.join('\n\n').slice(0, 20_000);
   if (!description || description.length < 30) return null;
 
   const details = { ...schema, description };
