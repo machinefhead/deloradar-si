@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { page } from '../source/page.js';
 import { getMjob, MJOB_SOURCE } from '../source/mjob.js';
+import { getOptius } from '../source/collector.js';
 import { getKrka, KRKA_SOURCE } from '../source/krka.js';
 import { getTelekom, TELEKOM_SOURCE } from '../source/telekom.js';
 import { getA1, A1_SOURCE } from '../source/a1.js';
@@ -15,17 +16,20 @@ import { getDm } from '../source/next-sources.js';
 import { getManpower, MANPOWER_SOURCE } from '../source/manpower.js';
 import { fetchPublicSnapshot } from '../source/public-snapshot.js';
 import { fetchEuresAdditional } from '../source/eures-source.js';
-import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot } from '../source/incremental.js';
+import { mergeDmSnapshot, mergeMjobSnapshot, mergeKrkaSnapshot, mergeTelekomSnapshot, mergeA1Snapshot, mergePetrolSnapshot, mergeT2Snapshot, mergeNovartisSnapshot, mergeEuresSnapshot, mergeTrenkwalderSnapshot, mergeManpowerSnapshot, mergeOptiusSnapshot } from '../source/incremental.js';
 
 const publicSnapshot = 'https://machinefhead.github.io/deloradar-si/jobs.json';
 const source = process.env.INCREMENTAL_SOURCE || 'mjob';
-assert.ok(['mjob', 'krka', 'telekom', 'a1', 'petrol', 't2', 'novartis', 'eures', 'dm', 'trenkwalder', 'manpower'].includes(source), 'Ciljni zajem za ta vir še ni pripravljen');
+assert.ok(['mjob', 'krka', 'telekom', 'a1', 'petrol', 't2', 'novartis', 'eures', 'dm', 'trenkwalder', 'manpower', 'optius'].includes(source), 'Ciljni zajem za ta vir še ni pripravljen');
 const maxDetails = Number(process.env.MJOB_NEW_LIMIT || 12);
 const manpowerMaxDetails = Number(process.env.MANPOWER_NEW_LIMIT || 80);
+const optiusMaxDetails = Number(process.env.OPTIUS_NEW_LIMIT || 12);
 assert.ok(source !== 'manpower' || (Number.isInteger(manpowerMaxDetails) && manpowerMaxDetails >= 1 && manpowerMaxDetails <= 80),
   'Manpower: na en zagon dovoli največ 80 podrobnosti');
 assert.ok(source !== 'mjob' || (Number.isInteger(maxDetails) && maxDetails >= 1 && maxDetails <= 80),
   'Mjob: na en zagon dovoli največ 80 podrobnosti');
+assert.ok(source !== 'optius' || (Number.isInteger(optiusMaxDetails) && optiusMaxDetails >= 1 && optiusMaxDetails <= 40),
+  'Optius: na en zagon dovoli največ 40 podrobnosti');
 const fixtureIndex = process.argv.indexOf('--fixture');
 let bytes, baselineAge = 'fixture', baselineUrl = 'fixture', baselineEtag = 'fixture';
 if (fixtureIndex >= 0) {
@@ -51,7 +55,16 @@ console.log('Incremental baseline: ' + JSON.stringify({
   cacheAge: baselineAge, etag: baselineEtag,
   cacheBusted: baselineUrl !== 'fixture',
 }));
-const result = source === 'manpower' ? await (async () => {
+const result = source === 'optius' ? await (async () => {
+  const jobs = await getOptius({
+    getPreviousJobs: async () => previous.jobs.filter(job => job.source === 'Optius'),
+    maxDetails: optiusMaxDetails,
+  });
+  return { jobs, progress: jobs.captureProgress || {
+    attempted: 0, updated: 0, cached: 0, failed: 0, deferred: 0,
+    remaining: 0, accessLimited: false,
+  } };
+})() : source === 'manpower' ? await (async () => {
   let progress;
   const jobs = await getManpower({
     previous: previous.jobs || [], maxDetails: manpowerMaxDetails,
@@ -75,7 +88,7 @@ const result = source === 'manpower' ? await (async () => {
     maxPages: Number(process.env.NOVARTIS_MAX_PAGES || 10),
     allowPartial: process.env.NOVARTIS_DIAGNOSTIC_PARTIAL === '1',
   });
-const data = source === 'manpower' ? mergeManpowerSnapshot(previous, result) : source === 'dm' ? mergeDmSnapshot(previous, result) : source === 'mjob' ? mergeMjobSnapshot(previous, result) :
+const data = source === 'optius' ? mergeOptiusSnapshot(previous, result) : source === 'manpower' ? mergeManpowerSnapshot(previous, result) : source === 'dm' ? mergeDmSnapshot(previous, result) : source === 'mjob' ? mergeMjobSnapshot(previous, result) :
   source === 'krka' ? mergeKrkaSnapshot(previous, result) :
     source === 'telekom' ? mergeTelekomSnapshot(previous, result) :
       source === 'a1' ? mergeA1Snapshot(previous, result) :
@@ -87,7 +100,7 @@ await Promise.all([
   writeFile('dist/index.html', page, 'utf8'),
   writeFile('dist/jobs.json', JSON.stringify(data), 'utf8'),
 ]);
-const sourceName = source === 'manpower' ? MANPOWER_SOURCE : source === 'dm' ? 'dm Slovenija' : source === 'mjob' ? MJOB_SOURCE : source === 'krka' ? KRKA_SOURCE :
+const sourceName = source === 'optius' ? 'Optius' : source === 'manpower' ? MANPOWER_SOURCE : source === 'dm' ? 'dm Slovenija' : source === 'mjob' ? MJOB_SOURCE : source === 'krka' ? KRKA_SOURCE :
   source === 'telekom' ? TELEKOM_SOURCE : source === 'a1' ? A1_SOURCE :
     source === 'petrol' ? PETROL_SOURCE : source === 't2' ? T2_SOURCE :
     source === 'eures' ? 'EURES' : source === 'trenkwalder' ? TRENKWALDER_SOURCE : NOVARTIS_SOURCE;
