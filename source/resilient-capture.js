@@ -11,7 +11,7 @@ export function failureDetail(error) {
     let message = String(current.message || current || '').trim();
     if (!message) continue;
     message = message
-      .replace(/https?:\\/\\/[^\\s"'<>]+/gi, value => {
+      .replace(/https?:\/\/[^\s"'<>]+/gi, value => {
         try {
           const url = new URL(value);
           return url.origin + url.pathname;
@@ -19,10 +19,10 @@ export function failureDetail(error) {
           return '[URL]';
         }
       })
-      .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, '[e-pošta]')
-      .replace(/\\bBearer\\s+\\S+/gi, 'Bearer [skrito]')
-      .replace(/\\b(api[_-]?key|token|secret|password|authorization)\\b(\\s*[:=]\\s*)[^\\s,;]+/gi, '$1$2[skrito]')
-      .replace(/\\s+/g, ' ')
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[e-pošta]')
+      .replace(/\bBearer\s+\S+/gi, 'Bearer [skrito]')
+      .replace(/\b(api[_-]?key|token|secret|password|authorization)\b(\s*[:=]\s*)[^\s,;]+/gi, '$1$2[skrito]')
+      .replace(/\s+/g, ' ')
       .trim();
     if (message && !messages.includes(message)) messages.push(message);
   }
