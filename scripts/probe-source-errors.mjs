@@ -156,6 +156,39 @@ try {
           detail.oldMainMarker = /class=["'][^"']*\bjob-posts-page\b/i.test(body);
           detail.oldCtaMarker = /class=["'][^"']*\btalent-db-cta\b/i.test(body);
           detail.hasJobPostingSchema = /\bJobPosting\b/.test(body);
+          const schemaNodes = [];
+          for (const script of body.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+            try {
+              const payload = JSON.parse(script[1]);
+              const flatten = value => {
+                if (Array.isArray(value)) return value.flatMap(flatten);
+                if (!value || typeof value !== 'object') return [];
+                return [value, ...(Array.isArray(value['@graph']) ? value['@graph'].flatMap(flatten) : [])];
+              };
+              schemaNodes.push(...flatten(payload));
+            } catch {}
+          }
+          const normalizeTitle = value => String(value || '').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const posting = schemaNodes.find(node => {
+            const types = Array.isArray(node?.['@type']) ? node['@type'] : [node?.['@type']];
+            return types.some(type => String(type || '').toLowerCase() === 'jobposting') &&
+              normalizeTitle(node.title) === normalizeTitle(job.title);
+          });
+          if (posting) {
+            const length = value => typeof value === 'string' ? value.length :
+              (value && typeof value === 'object' ? JSON.stringify(value).length : 0);
+            detail.schemaKeys = Object.keys(posting).slice(0, 40);
+            detail.schemaTitleMatches = true;
+            detail.schemaUrlMatches = String(posting.url || posting['@id'] || '').replace(/\/$/, '') === job.url.replace(/\/$/, '');
+            detail.schemaDescriptionChars = length(posting.description);
+            detail.schemaResponsibilitiesChars = length(posting.responsibilities);
+            detail.schemaQualificationsChars = length(posting.qualifications);
+            detail.schemaBenefitsChars = length(posting.jobBenefits);
+            detail.schemaEmploymentType = String(posting.employmentType || '').slice(0, 100);
+            detail.schemaDatePosted = String(posting.datePosted || '').slice(0, 30);
+            detail.schemaValidThrough = String(posting.validThrough || '').slice(0, 30);
+          }
           detail.headingPresent = Boolean(heading);
           detail.sectionHeadings = headings;
           detail.parserAccepted = Boolean(parseManpowerDetails(body, job));
