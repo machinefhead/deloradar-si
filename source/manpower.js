@@ -1,4 +1,4 @@
-import { readableJobText } from './job-details.js';
+import { jobPostingDetails, readableJobText } from './job-details.js';
 
 const HOST = 'https://www.manpower.si';
 const LIST = HOST + '/sl/delovna-mesta';
@@ -60,29 +60,86 @@ export function parseManpowerListings(html) {
   });
 }
 
-export function parseManpowerDetails(html, listing) {
-  if (typeof html !== 'string' || html.length > 1_000_000 || !listing?.id) return null;
-  const main = html.match(/class="job-posts-page"[^>]*>([\s\S]*?)<div class="talent-db-cta/)?.[1];
-  if (!main) return null;
-  const heading = readableJobText(main.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '');
-  const normalize = value => readableJobText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+function normalizeManpowerTitle(value) {
+  return readableJobText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  if (!heading || normalize(heading) !== normalize(listing.title)) return null;
+}
+
+function stripManpowerContacts(value) {
+  return readableJobText(value)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '')
+    .replace(/(?:\+386|00386|0[1-7])(?:[\s./-]*\d){6,9}/g, '')
+    .replace(/[ \t]{2,}/g, ' ').trim().slice(0, 20_000);
+}
+
+function manpowerPostingNodes(value) {
+  if (Array.isArray(value)) return value.flatMap(manpowerPostingNodes);
+  if (!value || typeof value !== 'object') return [];
+  return [value, ...(Array.isArray(value['@graph']) ? value['@graph'].flatMap(manpowerPostingNodes) : [])];
+}
+
+function manpowerJobPosting(html, listing) {
+  const id = String(listing.id).replace(/^manpower:/, '');
+  const scripts = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const postings = scripts.flatMap(match => {
+    try { return manpowerPostingNodes(JSON.parse(match[1])); }
+    catch { return []; }
+  });
+  return postings.find(posting => {
+    const types = Array.isArray(posting?.['@type']) ? posting['@type'] : [posting?.['@type']];
+    if (!types.some(type => String(type || '').toLowerCase() === 'jobposting') ||
+        normalizeManpowerTitle(posting.title) !== normalizeManpowerTitle(listing.title)) return false;
+    const identifier = posting.identifier && typeof posting.identifier === 'object'
+      ? posting.identifier.value || posting.identifier.name || ''
+      : posting.identifier || '';
+    return !identifier || String(identifier) === id;
+  }) || null;
+}
+
+function manpowerHeadingSections(html) {
+  const start = html.search(/<h1\b/i);
+  const scope = start >= 0 ? html.slice(start) : html;
+  const headings = [...scope.matchAll(/<h([2-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
   const sections = {};
-  for (const match of main.matchAll(/<h6[^>]*>([\s\S]*?)<\/h6>([\s\S]*?)(?=<h6\b|$)/gi)) {
-    const label = readableJobText(match[1]).toLowerCase();
-    let raw = match[2];
-    // V vsebino ne prenašamo kontaktnih oseb in telefonskih številk iz CTA.
-    raw = raw.split(/V kolikor ustrezate razpisanim pogojem|Za več informacij (?:pokličite|pišite)/i)[0];
-    sections[label] = readableJobText(raw);
+  for (let i = 0; i < headings.length; i++) {
+    const label = stripManpowerContacts(headings[i][2]).toLocaleLowerCase('sl');
+    if (/^(?:vaši podatki|soglasja|naša prisotnost|footer)\b/.test(label)) break;
+    const next = headings[i + 1]?.index ?? scope.length;
+    const body = stripManpowerContacts(scope.slice(headings[i].index + headings[i][0].length, next));
+    if (!body) continue;
+    if (/^o delovnem mestu\b/.test(label)) sections.summary = body;
+    else if (/naloge|odgovornost/.test(label)) sections.responsibilities = body;
+    else if (/zahteve|pričakovanja|izkušnje/.test(label)) sections.requirements = body;
+    else if (/ponudba|ugodnosti/.test(label)) sections.benefits = body;
   }
-  const description = sections.opis || sections['kratek opis'];
+  return sections;
+}
+
+export function parseManpowerDetails(html, listing) {
+  if (typeof html !== 'string' || html.length > 1_000_000 || !listing?.id || !listing?.title) return null;
+  const heading = readableJobText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '');
+  if (!heading || normalizeManpowerTitle(heading) !== normalizeManpowerTitle(listing.title)) return null;
+
+  const posting = manpowerJobPosting(html, listing);
+  const schema = posting ? jobPostingDetails(posting) : {};
+  const sections = manpowerHeadingSections(html);
+  const descriptionParts = [
+    sections.summary, sections.responsibilities, sections.requirements, sections.benefits,
+  ].filter(Boolean);
+  const sectionDescription = descriptionParts.join('\n\n').slice(0, 20_000);
+  const description = stripManpowerContacts(schema.description || sectionDescription);
   if (!description || description.length < 30) return null;
-  const details = { description,
-    ...(sections.zahteve ? { requirements: sections.zahteve } : {}),
-    ...(sections.ponudba ? { benefits: sections.ponudba } : {}),
-  };
-  if (sections['kratek opis']) details.summary = sections['kratek opis'];
+
+  const details = { ...schema, description };
+  for (const field of ['summary', 'responsibilities', 'requirements', 'benefits']) {
+    const value = sections[field] || details[field];
+    if (value) details[field] = stripManpowerContacts(value);
+  }
+  if (posting?.datePosted) {
+    const posted = Date.parse(posting.datePosted);
+    if (Number.isFinite(posted)) details.date = new Date(posted).toISOString();
+  }
+  if (!details.summary && listing.summary) details.summary = stripManpowerContacts(listing.summary);
   return details;
 }
 
