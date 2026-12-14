@@ -6,7 +6,7 @@ Osebni pregled slovenskih zaposlitvenih oglasov: [odpri DeloRadar na GitHub Page
 
 - Osrednji namen: čim več aktualnih slovenskih razpisov z vsemi izvirno objavljenimi podatki na 12 ur; manjkajočih vrednosti ne ugibamo.
 - Diagnostika javnih virov 14. 12. 2026: Novartis je zaradi prekrivanja strani najprej vrnil 55 različnih ID-jev; rezervno združevanje obeh javnih vrstnih redov je pri ciljnem uvozu potrdilo 61 oglasov. Agado vrača zaščitni izziv ali ECONNRESET, T-2 vrača HTTP 403, EURES pa ob veljavnem JSON-u občasno HTTP 502 oziroma timeout; sledi ponovni ciljni zajem po uvedenih ponovitvah.
-- ZRSZ neposredne povezave, 14. 12. 2026: zadnje štiri ciljne serije so preverile 400/400 povezav, brez neskladij in napak; v vrsti je ostalo 421 kandidatov. Datum zadnjega celotnega zajema je ostal nespremenjen.
+- ZRSZ neposredne povezave, 14. 12. 2026: zadnjih pet ciljnih serij je preverilo 500/500 povezav, brez neskladij in napak; v vrsti je ostalo 321 kandidatov. Datum zadnjega celotnega zajema je ostal nespremenjen.
 - Mjob (študentsko delo), 14. 12. 2026: po zadnjem ciljnem zagonu je preverjenih 1.263/1.817 povezav; obdelanih je bilo 80 podrobnosti (60 najnovejših in 20 iz zaostanka), ostalo jih je 554. Celotni datum zajema je ohranjen.
 - Glavni časovni sprožilec v `.github/workflows/pages.yml` je 05:23 in 17:23 UTC, rezervni 05:47 in 17:47 UTC. GitHub Actions `schedule` lahko zamuja ali izpusti posamezne dogodke; zgolj vpis `cron` ni zagotovilo izvedbe.
 - Varovalka prebere čas zadnjega **celotnega** zajema v javnem `jobs.json` in prepreči ponovitev, če je bil izveden pred manj kot devetimi urami. Ne štejejo samo objave videza in ciljni uvozi.
