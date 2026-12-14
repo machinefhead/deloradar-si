@@ -153,8 +153,8 @@ for (let page = 0; page < 6; page++) {
       const parsed = parseNovartisListing(html);
       const ids = parsed.items.map(item => item.id.slice('novartis:'.length));
       data.reportedTotal = parsed.total;
-      data.rawRows = [...(html.match(/<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>/i)?.[1] || '')
-        .matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].length;
+      const tbody = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || '';
+      data.rawRows = [...tbody.matchAll(/<tr\b[^>]*>/gi)].length;
       data.ids = ids;
       data.duplicateIds = [];
       for (const id of ids) {
