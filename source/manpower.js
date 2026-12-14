@@ -142,10 +142,6 @@ export function parseManpowerDetails(html, listing) {
     const value = sections[field] || details[field];
     if (value) details[field] = stripManpowerContacts(value);
   }
-  if (posting?.datePosted) {
-    const posted = Date.parse(posting.datePosted);
-    if (Number.isFinite(posted)) details.date = new Date(posted).toISOString();
-  }
   if (!details.summary && listing.summary) details.summary = stripManpowerContacts(listing.summary);
   return details;
 }
@@ -158,6 +154,17 @@ async function htmlGet(url, fetchImpl, timeoutMs) {
   const raw = await reply.text();
   if (Buffer.byteLength(raw) > 2_000_000) throw Error('Manpower: predolg odgovor');
   return raw;
+}
+
+function manpowerDateKey(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const timestamp = Date.parse(text);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : text;
+}
+
+function sameManpowerDate(left, right) {
+  return manpowerDateKey(left) === manpowerDateKey(right);
 }
 
 export async function getManpower({ fetchImpl = fetch, previous = [], maxPages = 12,
@@ -190,7 +197,7 @@ export async function getManpower({ fetchImpl = fetch, previous = [], maxPages =
   const merged = jobs.map(job => {
     const old = oldById.get(job.id);
     const age = now - Date.parse(old?.detailsFetchedAt || '');
-    if (old?.url === job.url && old?.date === job.date && old.description &&
+    if (old?.url === job.url && sameManpowerDate(old?.date, job.date) && old.description &&
         Number.isFinite(age) && age >= 0 && age < 14 * 86_400_000) {
       return { ...job, description: old.description, summary: old.summary || job.summary,
         ...(old.requirements ? { requirements: old.requirements } : {}),
