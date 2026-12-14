@@ -39,4 +39,18 @@ await assert.rejects(() => fetchEuresZrszMatches(jobs, { detailLimit: 0, pauseMs
   },
 }), /HTTP 429/);
 assert.equal(rateLimitedCalls, 1, 'EURES: 429 se ne ponavlja');
+let transientCalls = 0;
+const transientWaits = [];
+await fetchEuresZrszMatches(jobs, { detailLimit: 0, pageSize: 2, pauseMs: 0,
+  retryDelayMs: 100, wait: async ms => transientWaits.push(ms),
+  fetchImpl: async () => {
+    transientCalls++;
+    if (transientCalls <= 3) return new Response('upstream unavailable', { status: 502 });
+    return new Response(JSON.stringify({ numberRecords: 0, jvs: [] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  },
+});
+assert.equal(transientCalls, 4);
+assert.deepEqual(transientWaits, [100, 200, 400]);
 console.log('OK: EURES HTTP iskanje, zahtevana polja, slovenski filter, podrobnosti in predpomnjenje');
