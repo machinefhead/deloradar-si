@@ -69,10 +69,11 @@ try {
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     body: JSON.stringify({
       page: 1, resultsPerPage: 5, sortSearch: 'MOST_RECENT', keywords: [],
-      locationCodes: ['si'], occupationUris: [], skillUris: [], requiredExperienceCodes: [],
-      positionScheduleCodes: [], sectorCodes: [], educationAndQualificationLevelCodes: [],
-      positionOfferingCodes: [], euresFlagCodes: [], otherBenefitsCodes: [],
-      requiredLanguages: [], requestLanguage: 'sl',
+      publicationPeriod: null, locationCodes: ['si'], occupationUris: [], skillUris: [],
+      requiredExperienceCodes: [], positionScheduleCodes: [], sectorCodes: [],
+      educationAndQualificationLevelCodes: [], positionOfferingCodes: [], euresFlagCodes: [],
+      otherBenefitsCodes: [], requiredLanguages: [], minNumberPost: null,
+      sessionId: 'deloradar-probe-' + Date.now(), userPreferredLanguage: null, requestLanguage: 'sl',
     }),
   });
   const data = { id: 'euresSearch', status: response.status,
