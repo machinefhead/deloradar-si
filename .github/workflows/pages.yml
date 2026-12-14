@@ -83,6 +83,7 @@ jobs:
         run: |
           node scripts/probe-trenkwalder.mjs
           node scripts/probe-source-errors.mjs
+          node scripts/probe-optius-detail.mjs
       - name: Prepreči podvojen celotni zajem pri rezervnem urniku
         id: freshness
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'watchdog')
