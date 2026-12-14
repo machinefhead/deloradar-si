@@ -5,12 +5,13 @@ import { readableJobText, jobPostingDetails } from './job-details.js';
 export const NOVARTIS_SOURCE = 'Novartis Slovenija';
 export const NOVARTIS_URL = 'https://www.novartis.com/si-sl/kariera/iskanje-kariere';
 const LIST_QUERY = '?country%5B0%5D=LOC_SI&field_job_posted_date=All&op=Submit&order=Datum+objave+&page=';
-const LIST_SUFFIX = '&search_api_fulltext=&sort=asc';
+const LIST_SUFFIX = '&search_api_fulltext=&sort=';
 const JOB_PATH = /^\/si-sl\/careers\/career-search\/job\/details\/req-(\d{6,12})-[a-z0-9-]+\/?$/i;
 
-export function novartisPageUrl(page) {
-  if (!Number.isInteger(page) || page < 0 || page > 20) throw Error('Novartis: neveljavna stran');
-  return NOVARTIS_URL + LIST_QUERY + page + LIST_SUFFIX;
+export function novartisPageUrl(page, sort = 'desc') {
+  if (!Number.isInteger(page) || page < 0 || page > 20 ||
+      !['asc', 'desc'].includes(sort)) throw Error('Novartis: neveljavna stran ali vrstni red');
+  return NOVARTIS_URL + LIST_QUERY + page + LIST_SUFFIX + sort;
 }
 
 function safeJobLink(input) {
@@ -149,7 +150,7 @@ export async function getNovartis({
       !Number.isFinite(Date.parse(now))) {
     throw Error('Novartis: neveljavne meje postopnega zajema');
   }
-  const first = parseNovartisListing(await fetchText(novartisPageUrl(0)));
+  const first = parseNovartisListing(await fetchText(novartisPageUrl(0, 'desc')));
   if (!first.total || !first.items.length || first.total < first.items.length) {
     throw Error('Novartis: nepopoln seznam na prvi strani');
   }
@@ -157,14 +158,31 @@ export async function getNovartis({
   if (pageCount > maxPages && !allowPartial) throw Error('Novartis: preveč strani za varni zajem');
   const seen = new Map(first.items.map(item => [item.id, item]));
   const pages = Math.min(pageCount, maxPages);
+  let primaryRows = first.items.length;
   for (let page = 1; page < pages; page++) {
     if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
-    const result = parseNovartisListing(await fetchText(novartisPageUrl(page)));
+    const result = parseNovartisListing(await fetchText(novartisPageUrl(page, 'desc')));
+    primaryRows += result.items.length;
     for (const item of result.items) seen.set(item.id, item);
   }
-  if (!allowPartial && seen.size < Math.ceil(first.total * 0.9)) {
-    throw Error('Novartis: manj kot 90 % prepoznanih oglasov; ohrani stari posnetek');
+  const primaryDuplicateRows = primaryRows - seen.size;
+  // Novartisovo straničenje po datumu včasih ponovi oglase na meji strani.
+  // Če primarni vrstni red ni popoln, združimo še javni nasprotni vrstni red;
+  // ID in uradno podrobnost še vedno preverimo pred objavo.
+  const usedSortFallback = pages === pageCount &&
+    (seen.size < first.total || primaryDuplicateRows > 0);
+  if (usedSortFallback) {
+    for (let page = 0; page < pages; page++) {
+      if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));
+      const result = parseNovartisListing(await fetchText(novartisPageUrl(page, 'asc')));
+      for (const item of result.items) seen.set(item.id, item);
+    }
   }
+  if (!allowPartial && seen.size < first.total) {
+    throw Error('Novartis: nepopolno straničenje; ' + seen.size + '/' + first.total +
+      ' različnih uradnih ID-jev; ohrani stari posnetek');
+  }
+  const listedTotal = Math.max(first.total, seen.size);
   const previousMap = new Map(previous.filter(x => x.source === NOVARTIS_SOURCE)
     .map(x => [x.id, x]));
   const jobs = new Map();
@@ -192,10 +210,12 @@ export async function getNovartis({
   }
   if (!jobs.size) throw Error('Novartis: noben izvirni oglas ni potrjen');
   const result = { jobs: [...jobs.values()], progress: { checked: jobs.size,
-    total: first.total, listed: seen.size, requested: attempted,
-    unavailable, pending: jobs.size < first.total || pages < pageCount,
-    pages, pagesTotal: pageCount } };
+    total: listedTotal, reportedTotal: first.total, listed: seen.size, requested: attempted,
+    unavailable, pending: jobs.size < listedTotal || pages < pageCount,
+    pages, pagesTotal: pageCount, primaryDuplicateRows,
+    sortFallbackPages: usedSortFallback ? pages : 0 } };
   console.log('Novartis: ' + result.jobs.length + ' potrjenih uradnih oglasov, ' +
-    attempted + ' novih podrobnosti; ' + pages + '/' + pageCount + ' strani.');
+    attempted + ' novih podrobnosti; ' + pages + '/' + pageCount + ' strani' +
+    (usedSortFallback ? ' + ' + pages + ' rezervnih strani.' : '.'));
   return result;
 }
