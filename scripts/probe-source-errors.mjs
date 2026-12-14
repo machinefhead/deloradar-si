@@ -60,33 +60,31 @@ for (const item of candidates) {
   }
 }
 
-// Omejen EURES preizkus treh zaporednih strani pri produkcijski velikosti 50.
-// Uporablja en sessionId; ne bere podrobnosti posameznih oglasov.
+// Preveri stran 11 in isti podatkovni razpon kot stran 10,
+// razdeljen na dve manjši strani po 25. Brez pridobivanja podrobnosti oglasov.
 const euresUrl = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
-const euresSessionId = 'deloradar-probe-' + Date.now();
-for (const page of [9, 10, 11]) {
+
+async function probeEuresPage(page, pageSize, sessionId) {
   const started = Date.now();
-  let response;
   try {
     const body = {
-      page, resultsPerPage: 50, sortSearch: 'MOST_RECENT', keywords: [],
+      page, resultsPerPage: pageSize, sortSearch: 'MOST_RECENT', keywords: [],
       publicationPeriod: null, locationCodes: ['si'], occupationUris: [], skillUris: [],
       requiredExperienceCodes: [], positionScheduleCodes: [], sectorCodes: [],
       educationAndQualificationLevelCodes: [], positionOfferingCodes: [], euresFlagCodes: [],
       otherBenefitsCodes: [], requiredLanguages: [], minNumberPost: null,
-      sessionId: euresSessionId, userPreferredLanguage: null, requestLanguage: 'sl',
+      sessionId, userPreferredLanguage: null, requestLanguage: 'sl',
     };
-    response = await fetch(euresUrl, { method: 'POST', signal: AbortSignal.timeout(25000),
+    const init = { method: 'POST', signal: AbortSignal.timeout(25000),
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify(body) });
+      body: JSON.stringify(body) };
+    let response = await fetch(euresUrl, init);
     if ([500, 502, 503, 504].includes(response.status)) {
       try { await response.body?.cancel(); } catch {}
       await new Promise(resolve => setTimeout(resolve, 5000));
-      response = await fetch(euresUrl, { method: 'POST', signal: AbortSignal.timeout(25000),
-        headers: { accept: 'application/json', 'content-type': 'application/json' },
-        body: JSON.stringify(body) });
+      response = await fetch(euresUrl, init);
     }
-    const data = { id: 'euresSearch', page, status: response.status,
+    const data = { id: 'euresSearch', page, pageSize, status: response.status,
       durationMs: Date.now()-started,
       type: String(response.headers.get('content-type')||'').slice(0,100) };
     if (response.status === 200 && data.type.includes('json')) {
@@ -101,10 +99,13 @@ for (const page of [9, 10, 11]) {
       data.responseKind = data.type.includes('html') ? 'html-error-or-challenge' : 'non-json-error';
     }
     console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify(data));
-    if (response.status !== 200) break;
   } catch(error) {
     console.log('DELOLADAR_FAILED_SOURCE_PROBE '+JSON.stringify({
-      id:'euresSearch', page, error:String(error?.message||error).slice(0,160) }));
-    break;
+      id:'euresSearch', page, pageSize, error:String(error?.message||error).slice(0,160) }));
   }
 }
+
+const page50Session = 'deloradar-probe-50-' + Date.now();
+for (const page of [10, 11]) await probeEuresPage(page, 50, page50Session);
+const page25Session = 'deloradar-probe-25-' + Date.now();
+for (const page of [19, 20]) await probeEuresPage(page, 25, page25Session);
